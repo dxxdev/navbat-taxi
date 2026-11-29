@@ -229,7 +229,13 @@ isOneToOne: false
             [_ in never]: never
           }
           Functions: {
-            "driver_change_seats":
+            "book_seat":
+{ Args: { "p_idempotency_key": string,"p_queue_entry_id": string,"p_seats": number,"p_wait_minutes": number }; Returns: Json
+                           },
+"cancel_booking":
+{ Args: { "p_booking_id": string }; Returns: Json
+                           },
+"driver_change_seats":
 { Args: { "p_delta": number }; Returns: Json
                            },
 "driver_depart":
@@ -247,11 +253,17 @@ isOneToOne: false
 "driver_register":
 { Args: { "p_license_number": string,"p_license_photo_path": string,"p_vehicle": Json }; Returns: Json
                            },
+"get_active_booking":
+{ Args: Record<PropertyKey, never>; Returns: Json
+                           },
 "get_driver_queue":
 { Args: Record<PropertyKey, never>; Returns: Json
                            },
 "get_my_driver":
 { Args: Record<PropertyKey, never>; Returns: Json
+                           },
+"get_route_queue":
+{ Args: { "p_route_id": string }; Returns: Json
                            },
 "register_profile":
 { Args: { "p_full_name": string,"p_role": string }; Returns: Json

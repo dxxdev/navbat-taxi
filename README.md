@@ -15,9 +15,9 @@ Hozirgi maqsad — xomaki prototip (proof of concept). U 4 ta asosiy funksiyani 
 
 **Yo'lovchi**
 
-- Navbatdagi mashinalarni ko'radi.
-- O'rindiq band qiladi.
-- Band holatini kuzatadi va bekor qiladi.
+- Navbatdagi mashinalarni ko'radi (ro'yxatdan o'tmasdan ham; haydovchi telefoni faqat kirganlarga ko'rinadi).
+- O'rindiq band qiladi (1..4 o'rindiq, kutish vaqtini tanlaydi).
+- Faol bandini ko'radi va bekor qiladi.
 
 **Haydovchi**
 
@@ -46,6 +46,7 @@ Bir hisob — bitta rol (ro'yxatdan o'tishda tanlanadi).
 - Supabase Realtime
 - Supabase Storage
 - Supabase Edge Functions (Deno)
+- pgTAP (ma'lumotlar bazasi testlari)
 
 Barcha amallar PostgreSQL funksiyalari (RPC) orqali bajariladi; jadvallarga to'g'ridan-to'g'ri yozilmaydi (RLS yoqilgan).
 
@@ -70,10 +71,11 @@ Barcha amallar PostgreSQL funksiyalari (RPC) orqali bajariladi; jadvallarga to'g
 - [x] Supabase integratsiyasi
 - [x] Autentifikatsiya va rollar
 - [x] Haydovchi funksiyalari (navbatga yozilish, navbat ekrani)
-- [ ] Yo'lovchi funksiyalari
+- [x] Yo'lovchi RPC'lari (backend): navbatni ko'rish, band qilish, bekor qilish
+- [ ] Yo'lovchi ekranlari (mijoz)
 - [ ] Bandlarni avtomatik bekor qilish (cron)
 - [ ] Realtime yangilanishlar
-- [ ] Testlash
+- [ ] Testlash (hozircha faqat ma'lumotlar bazasi testlari)
 - [ ] Android build
 - [ ] Web deploy
 
@@ -140,6 +142,12 @@ npx supabase gen types typescript --local > mobile/src/types/database.ts
 # Yangi migratsiya
 npx supabase migration new <nom>
 
+# Bazani noldan qayta qurish (barcha migratsiyalar + seed)
+npx supabase db reset
+
+# Ma'lumotlar bazasi testlari (pgTAP)
+npx supabase test db
+
 # Tekshiruvlar (mobile/ ichida)
 npx tsc --noEmit
 npx expo lint
@@ -160,14 +168,27 @@ navbat-taksi/
       features/   ekranlar (driver/ ...)
       components/ umumiy komponentlar (ConfirmDialog ...)
       types/      database.ts (generatsiya qilinadi)
-  supabase/   config.toml, migrations/, functions/, tests/, seed.sql
+  supabase/   config.toml, migrations/, functions/, seed.sql
+    tests/
+      database/   pgTAP testlari (01..06)
   docs/       sql-snippets/ (qo'lda ishlatiladigan SQL'lar)
   scripts/
 ```
 
+## Yo'lovchi RPC'lari
+
+| Funksiya | Kim chaqiradi | Vazifasi |
+|---|---|---|
+| `get_route_queue(route_id)` | anon + authenticated | Yo'nalish bo'yicha faol navbat: o'rin, mashina, haydovchi, o'rindiqlar (jami / o'tirgan / band / bo'sh), narx. Haydovchi telefoni faqat kirganlarga. |
+| `book_seat(entry_id, seats, wait_minutes, idempotency_key)` | yo'lovchi | O'rindiq band qiladi. Takror so'rov (bir xil `idempotency_key`) avvalgi natijani qaytaradi. |
+| `get_active_booking()` | yo'lovchi | Faol va muddati o'tmagan band yoki `null`. |
+| `cancel_booking(booking_id)` | yo'lovchi | O'z faol bandini bekor qiladi; haydovchiga xabar yuboriladi. |
+
+Bo'sh o'rindiq = jami − o'tirgan − (faol va muddati o'tmagan bandlar). Muddati o'tgan band cron kechiksa ham hisobga olinmaydi.
+
 ## Sinov uchun SQL
 
-Yo'lovchi ilovasi tayyor bo'lgunga qadar haydovchi ekranini sinash uchun band qo'lda yaratiladi:
+Yo'lovchi ekranlari tayyor bo'lgunga qadar haydovchi ekranini sinash uchun band qo'lda yaratiladi:
 `docs/sql-snippets/insert_booking.sql`.
 
 1. Faylda `v_driver_phone` ni haydovchining telefoni bilan almashtiring (`profiles.phone` formatida).
@@ -223,15 +244,13 @@ Haydovchini admin tasdiqlashi o'rniga `settings` dagi `driver.auto_approve = tru
 - `docs/sql-snippets/insert_booking.sql` yangi ekranga moslandi.
 - Realtime keyingi qismlarda qo'shiladi.
 
-## README bilan ishlash tartibimiz
+### 12-qism: yo'lovchi RPC'lari (backend)
 
-Har bir bosqichdan keyin README'ning tegishli bo'limini ham yangilab boramiz:
-
-- **Loyiha haqida** — yangi funksiya qo'shilganda.
-- **Texnologiyalar** — yangi texnologiya yoki kutubxona qo'shilganda.
-- **Loyiha tuzilmasi** — fayl va papkalar o'zgarganda.
-- **Ishga tushirish** — o'rnatish jarayoni o'zgarganda.
-- **Loyiha holati** — vazifa bajarilganda.
-- **Rivojlanish jurnali** — bosqich yakunlanganda.
-
-> README har doim kodimizning haqiqiy holatiga mos bo'ladi. Hali yozilmagan funksiyalarni tayyor deb belgilamaymiz.
+- Migratsiya `passenger_rpc`: `get_route_queue`, `book_seat`, `get_active_booking`, `cancel_booking` va ichki yordamchi `private.booking_json`.
+- `get_route_queue` ochiq (anon + authenticated); haydovchi telefoni faqat kirgan foydalanuvchiga beriladi.
+- `book_seat`: rol tekshiruvi, idempotentlik, navbat yozuvini `FOR UPDATE` bilan bloklash, o'rindiq soni va kutish vaqtini `settings` bo'yicha tekshirish, muddati o'tgan eski bandni yopish, haydovchiga `booking.new` xabari.
+- `cancel_booking`: avval navbat yozuvi, keyin band bloklanadi; haydovchiga `booking.cancelled` xabari.
+- `supabase/tests/database/06_book_seat.test.sql`: 21 ta pgTAP testi (band, bo'sh joydan ko'p so'rash, ikkinchi faol band, idempotentlik, kutish vaqti, chiqib ketgan mashina, bekor qilgandan keyin joy qaytishi, rollar, anon uchun telefon).
+- `05_driver_seats.test.sql` hozirgi `get_driver_queue` javob shakliga (`position`, `total_active`, `prev`, `next`, `bookings[].id`) moslandi.
+- Barcha DB testlari o'tadi: `npx supabase test db` (7 fayl, 123 test).
+- Mijoz tomoni (hook'lar va ekranlar) keyingi qismda.

@@ -223,34 +223,40 @@ select throws_ok(
 reset role;
 select pg_temp.as_user('00000000-0000-0000-0000-0000000000d2');
 
-select is(public.get_driver_queue()->'entry'->>'queue_position', '2',
-  'queue_position = 2');
-select is(public.get_driver_queue()->>'total_in_queue', '3',
-  'total_in_queue = 3');
-select is(public.get_driver_queue()->'before'->>'plate_number', '01A111AA',
-  'before: bevosita oldingi mashina (D1)');
-select is(public.get_driver_queue()->'after'->>'position', '3',
-  'after: bevosita keyingi mashina (3-o''rin)');
-select is(public.get_driver_queue()->'seats',
-  '{"total":4,"seated":3,"booked":1,"free":0}'::jsonb,
+select is(public.get_driver_queue()->>'position', '2',
+  'position = 2');
+select is(public.get_driver_queue()->>'total_active', '3',
+  'total_active = 3');
+select is(public.get_driver_queue()->'prev'->>'plate_number', '01A111AA',
+  'prev: bevosita oldingi mashina (D1)');
+select is(public.get_driver_queue()->'next'->>'position', '3',
+  'next: bevosita keyingi mashina (3-o''rin)');
+select is(
+  jsonb_build_object(
+    'total',  (public.get_driver_queue()->'entry'->>'seats_total')::int,
+    'seated', (public.get_driver_queue()->'entry'->>'seats_occupied')::int,
+    'free',   (public.get_driver_queue()->>'free_seats')::int),
+  '{"total":4,"seated":3,"free":0}'::jsonb,
   'seats: Keldi dan keyingi holat');
 select is(jsonb_array_length(public.get_driver_queue()->'bookings'), 1,
   'bookings: faqat faol va muddati o''tmagan band (B2)');
 select is(
-  (public.get_driver_queue()->'bookings'->0) - 'booking_id' - 'expires_at' - 'seconds_left',
-  '{"seats":1,"passenger_name":"Yolovchi Ikki","passenger_phone":"+998900000002"}'::jsonb,
-  'bookings: yo''lovchi ismi, telefoni va o''rindiqlari');
+  (public.get_driver_queue()->'bookings'->0) - 'id' - 'expires_at',
+  '{"seats":1,"status":"active","fare_per_seat":100000,"passenger_name":"Yolovchi Ikki","passenger_phone":"+998900000002"}'::jsonb,
+  'bookings: yo''lovchi ismi, telefoni, o''rindiqlari va narxi');
 select ok(
-  (public.get_driver_queue()->'bookings'->0->>'seconds_left')::int between 1 and 300,
-  'bookings: seconds_left to''g''ri oraliqda');
+  extract(epoch from (
+    (public.get_driver_queue()->'bookings'->0->>'expires_at')::timestamptz - now()
+  ))::int between 1 and 300,
+  'bookings: expires_at to''g''ri oraliqda');
 
 -- D1 (birinchi mashina)
 reset role;
 select pg_temp.as_user('00000000-0000-0000-0000-0000000000d1');
-select is(jsonb_typeof(public.get_driver_queue()->'before'), 'null',
-  'birinchi mashinada before = null');
-select is(public.get_driver_queue()->'after'->>'position', '2',
-  'birinchi mashinada after = 2-o''rin');
+select is(jsonb_typeof(public.get_driver_queue()->'prev'), 'null',
+  'birinchi mashinada prev = null');
+select is(public.get_driver_queue()->'next'->>'position', '2',
+  'birinchi mashinada next = 2-o''rin');
 
 reset role;
 select * from finish();
