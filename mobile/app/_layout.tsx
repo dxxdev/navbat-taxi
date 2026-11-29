@@ -3,12 +3,19 @@ import {
   QueryClientProvider,
   useQueryClient,
 } from "@tanstack/react-query";
-import { Redirect, Stack, useRouter, useSegments, type Href } from "expo-router";
+import {
+  Redirect,
+  Stack,
+  useRouter,
+  useSegments,
+  type Href,
+} from "expo-router";
 import * as SplashScreen from "expo-splash-screen";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { StyleSheet, View } from "react-native";
 import { Button, PaperProvider, Text, useTheme } from "react-native-paper";
 
+import { clearPendingRedirect, getPendingRedirect } from "@/core/redirect";
 import { LoadingView } from "@/components/LoadingView";
 import { SnackbarProvider } from "@/components/SnackbarProvider";
 import { AuthProvider, useSession } from "@/core/auth";
@@ -49,7 +56,7 @@ export default function RootLayout() {
           <SnackbarProvider>
             <Gate />
           </SnackbarProvider>
-          <DriverGuard/>
+          <DriverGuard />
         </AuthProvider>
       </QueryClientProvider>
     </PaperProvider>
@@ -72,8 +79,17 @@ function Gate() {
   }, [ready]);
 
   // Chiqishdan keyin oldingi foydalanuvchi ma'lumotlari keshda qolmasin
+  // Kesh faqat haqiqiy chiqishda (sessiya bor edi, endi yo'q) tozalanadi.
+  // Kirmagan yo'lovchi ommaviy ekranlarni ko'rganda tozalanmasligi kerak.
+  const hadSession = useRef(false);
   useEffect(() => {
-    if (!loading && !session) queryClient.clear();
+    if (loading) return;
+    if (session) {
+      hadSession.current = true;
+    } else if (hadSession.current) {
+      hadSession.current = false;
+      queryClient.clear();
+    }
   }, [loading, session, queryClient]);
 
   const target = ready
@@ -83,8 +99,17 @@ function Gate() {
         sessionLoading: false, // ready = true bo'lganda sessiya allaqachon yuklangan
         // Profil so'rovi xato bersa, undefined uzatamiz: guard joyida qoldiradi
         profile: profileFailed ? undefined : (profileQuery.data ?? null),
+        redirectTo: getPendingRedirect(),
       })
     : null;
+
+  // Qaytish yo'li ishlatildi (foydalanuvchi joyiga yetdi) yoki bekor qilindi (chiqib ketdi)
+  useEffect(() => {
+    if (!ready) return;
+    const inPassenger = segments[0] === "passenger";
+    if ((session && !target) || (!session && inPassenger))
+      clearPendingRedirect();
+  }, [ready, session, target, segments]);
 
   return (
     <View style={styles.root}>

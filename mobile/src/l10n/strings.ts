@@ -61,6 +61,25 @@ export const strings = {
   passenger: {
     welcome: (name: string) => `Xush kelibsiz, ${name}`,
     signOut: "Chiqish",
+    signIn: "Kirish",
+    back: "Orqaga",
+    homeTitle: "Yo'nalishni tanlang",
+    city: "Shahar",
+    station: "Vokzal",
+    route: "Yo'nalish",
+    noRoutes: "Hozircha yo'nalishlar yo'q",
+    queueUpdated: (seconds: number) => `Yangilandi: ${seconds} soniya oldin`,
+    queueEmpty: "Hozircha navbatda mashina yo'q",
+    free: "Bo'sh",
+    statusWaiting: "Kutmoqda",
+    statusBoarding: "Yo'lovchi olmoqda",
+    statusFull: "To'ldi",
+    call: "Qo'ng'iroq",
+    callFailed: "Qo'ng'iroqni ochib bo'lmadi. Raqam:",
+    book: "Band qilish",
+    noSeats: "Joy qolmadi",
+    bookPlaceholder: "Band qilish ekrani keyingi qismda yoziladi (14-qism).",
+    bookingPlaceholder: "Faol band ekrani keyingi qismda yoziladi (14-qism).",
   },
   driver: {
     menu: "Menyu",
@@ -112,7 +131,7 @@ export const strings = {
     homePlaceholder: "Haydovchi bosh sahifasi (keyingi qismda).",
     loading: "Yuklanmoqda...",
   },
-    driverQueue: {
+  driverQueue: {
     position: (n: number, m: number) =>
       `Sizning o'rningiz: ${n}-o'rin (jami ${m} ta mashina)`,
     previous: "Oldingi",

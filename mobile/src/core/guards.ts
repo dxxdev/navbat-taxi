@@ -15,7 +15,15 @@ export type GuardInput = {
   hasSession: boolean;
   sessionLoading: boolean;
   profile: GuardProfile; // undefined = hali yuklanmagan
+  redirectTo?: string | null; // 13-qism: kirgandan keyin yo'lovchi qaytadigan yo'l
 };
+
+// Kirmasdan ko'riladigan yo'llar: /passenger va /passenger/queue/*
+export function isPublicRoute(segments: string[]): boolean {
+  if (segments[0] !== "passenger") return false;
+  if (segments.length === 1) return true; // /passenger
+  return segments[1] === "queue"; // /passenger/queue/[routeId]
+}
 
 // null = joyida qol, aks holda shu yo'lga o'tkaz
 export function getGuardRedirect({
@@ -23,6 +31,7 @@ export function getGuardRedirect({
   hasSession,
   sessionLoading,
   profile,
+  redirectTo,
 }: GuardInput): string | null {
   if (sessionLoading) return null;
 
@@ -33,7 +42,7 @@ export function getGuardRedirect({
   const inDriver = group === "driver";
 
   if (!hasSession) {
-    return inAuth ? null : LOGIN_ROUTE;
+    return inAuth || isPublicRoute(segments) ? null : LOGIN_ROUTE;
   }
 
   // Profil hali yuklanmagan: kutamiz
@@ -46,7 +55,8 @@ export function getGuardRedirect({
     case null:
       return inOnboarding ? null : ROLE_ROUTE;
     case "passenger":
-      return inPassenger ? null : PASSENGER_HOME;
+      // Kirish/ro'yxatdan o'tishdan keyin avval so'ralgan ekranga qaytariladi
+      return inPassenger ? null : (redirectTo ?? PASSENGER_HOME);
     case "driver":
       return inDriver ? null : DRIVER_ENTRY;
     default:

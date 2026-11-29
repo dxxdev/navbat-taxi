@@ -15,8 +15,8 @@ Hozirgi maqsad — xomaki prototip (proof of concept). U 4 ta asosiy funksiyani 
 
 **Yo'lovchi**
 
-- Navbatdagi mashinalarni ko'radi (ro'yxatdan o'tmasdan ham; haydovchi telefoni faqat kirganlarga ko'rinadi).
-- O'rindiq band qiladi (1..4 o'rindiq, kutish vaqtini tanlaydi).
+- Yo'nalishni tanlaydi va navbatdagi mashinalarni ko'radi (ro'yxatdan o'tmasdan ham; haydovchi telefoni faqat kirganlarga ko'rinadi).
+- O'rindiq band qiladi (1..4 o'rindiq, kutish vaqtini tanlaydi). Band qilish uchun kirish kerak.
 - Faol bandini ko'radi va bekor qiladi.
 
 **Haydovchi**
@@ -72,7 +72,8 @@ Barcha amallar PostgreSQL funksiyalari (RPC) orqali bajariladi; jadvallarga to'g
 - [x] Autentifikatsiya va rollar
 - [x] Haydovchi funksiyalari (navbatga yozilish, navbat ekrani)
 - [x] Yo'lovchi RPC'lari (backend): navbatni ko'rish, band qilish, bekor qilish
-- [ ] Yo'lovchi ekranlari (mijoz)
+- [x] Yo'lovchi ekranlari: yo'nalish tanlash va navbat ro'yxati
+- [ ] Yo'lovchi ekranlari: band qilish va faol band
 - [ ] Bandlarni avtomatik bekor qilish (cron)
 - [ ] Realtime yangilanishlar
 - [ ] Testlash (hozircha faqat ma'lumotlar bazasi testlari)
@@ -98,11 +99,10 @@ git clone https://github.com/dxxdev/navbat-taxi.git
 cd navbat-taxi
 ```
 
-Lokal Supabase'ni ishga tushiring va migratsiyalarni qo'llang:
+Lokal Supabase'ni ishga tushiring va bazani noldan quring (migratsiyalar + seed + `mobile/.env.local`):
 
 ```bash
-npx supabase start
-npx supabase migration up
+./scripts/dev-up.sh
 ```
 
 Mijoz paketlarini o'rnating:
@@ -122,7 +122,7 @@ npx expo start --android  # Android
 
 ### Muhit o'zgaruvchilari
 
-`mobile/.env.local` fayliga yoziladi (repozitoriyga qo'shilmaydi):
+`mobile/.env.local` fayliga yoziladi (repozitoriyga qo'shilmaydi; `scripts/sync-env.sh` uni avtomatik yaratadi):
 
 ```env
 EXPO_PUBLIC_SUPABASE_URL=...
@@ -136,14 +136,18 @@ Android emulyatorida lokal Supabase manzili `10.0.2.2` orqali, jismoniy qurilmad
 ### Foydali buyruqlar
 
 ```bash
-# DB turlarini yangilash (har bir migratsiyadan keyin)
-npx supabase gen types typescript --local > mobile/src/types/database.ts
+# DB turlarini yangilash (har bir migratsiyadan keyin; mobile/ ichida)
+npm run gen:types
 
 # Yangi migratsiya
 npx supabase migration new <nom>
 
 # Bazani noldan qayta qurish (barcha migratsiyalar + seed)
 npx supabase db reset
+
+# Lokal Supabase'ni zaxirasiz to'xtatish (start paytida "already exists" xatosi chiqsa)
+npx supabase stop --no-backup
+./scripts/dev-up.sh
 
 # Ma'lumotlar bazasi testlari (pgTAP)
 npx supabase test db
@@ -155,31 +159,51 @@ npx expo lint
 
 Baza o'zgarishi faqat yangi migratsiya fayli orqali kiritiladi; mavjud migratsiya tahrirlanmaydi.
 
+## Sinov hisoblari
+
+Sinov raqamlari `supabase/config.jsonc` dagi `auth.sms.test_otp` bo'limida belgilangan, SMS yuborilmaydi, kod: **123456**. Hozir ro'yxatda: `998901234567` va `998123456789`. Boshqa raqam kerak bo'lsa, shu ro'yxatga qo'shib, Supabase'ni qayta ishga tushiring. Aks holda "SMS yuborib bo'lmadi" xatosi chiqadi. Batafsil: `docs/test-accounts.md`.
+
+## Marshrutlar va kirish himoyasi
+
+| Yo'l | Kimga ochiq |
+|---|---|
+| `/passenger` | hamma (kirmasdan ham) |
+| `/passenger/queue/[routeId]` | hamma (kirmasdan ham) |
+| `/passenger/book/[entryId]` | faqat kirgan yo'lovchi |
+| `/passenger/booking` | faqat kirgan yo'lovchi |
+| `/driver/*` | faqat haydovchi |
+
+- Kirmagan foydalanuvchi "Band qilish"ni bossa, `/login?redirectTo=...` ga o'tadi va kirgach (kerak bo'lsa rol tanlagach) o'sha ekranga qaytariladi.
+- `redirectTo` faqat `/passenger...` yo'llarini qabul qiladi (open redirect'dan himoya, `src/core/redirect.ts`).
+- Yo'naltirish qoidalari `src/core/guards.ts` da (toza funksiyalar), ildiz `app/_layout.tsx` dagi `Gate` ularni qo'llaydi.
+- So'rovlar keshi faqat haqiqiy chiqishda tozalanadi (sessiya bor edi, endi yo'q). Kirmagan yo'lovchi ommaviy ekranlarni ko'rganda tozalanmaydi.
+
 ## Loyiha tuzilmasi
 
 ```text
 navbat-taksi/
   mobile/     React Native (Expo)
     app/        Expo Router marshrutlari
+      (auth)/, (onboarding)/, driver/, passenger/ (index, queue/[routeId], book/[entryId], booking)
     src/
-      core/       supabase klienti, auth, xatolar, useCountdown
+      core/       supabase klienti, auth, guards, redirect, xatolar, useCountdown, format
       l10n/       barcha matnlar (strings.ts)
-      data/       TanStack Query hook'lari va RPC chaqiruvlari
-      features/   ekranlar (driver/ ...)
-      components/ umumiy komponentlar (ConfirmDialog ...)
+      data/       TanStack Query hook'lari va RPC chaqiruvlari (catalog, driver, driverQueue, passenger)
+      features/   ekranlar (driver/, passenger/ ...)
+      components/ umumiy komponentlar (ConfirmDialog, Screen, ScreenContainer ...)
       types/      database.ts (generatsiya qilinadi)
-  supabase/   config.toml, migrations/, functions/, seed.sql
+  supabase/   config.jsonc, migrations/, functions/, seed.sql
     tests/
       database/   pgTAP testlari (01..06)
-  docs/       sql-snippets/ (qo'lda ishlatiladigan SQL'lar)
-  scripts/
+  docs/       sql-snippets/ (qo'lda ishlatiladigan SQL'lar), test-accounts.md
+  scripts/    dev-up.sh, sync-env.sh, run-web.sh, run-android.sh
 ```
 
 ## Yo'lovchi RPC'lari
 
 | Funksiya | Kim chaqiradi | Vazifasi |
 |---|---|---|
-| `get_route_queue(route_id)` | anon + authenticated | Yo'nalish bo'yicha faol navbat: o'rin, mashina, haydovchi, o'rindiqlar (jami / o'tirgan / band / bo'sh), narx. Haydovchi telefoni faqat kirganlarga. |
+| `get_route_queue(route_id)` | anon + authenticated | Yo'nalish bo'yicha faol navbat: o'rin, mashina, haydovchi, o'rindiqlar (jami / o'tirgan / band / bo'sh), narx, holat (`waiting` / `boarding` / `full`). Haydovchi telefoni faqat kirganlarga. |
 | `book_seat(entry_id, seats, wait_minutes, idempotency_key)` | yo'lovchi | O'rindiq band qiladi. Takror so'rov (bir xil `idempotency_key`) avvalgi natijani qaytaradi. |
 | `get_active_booking()` | yo'lovchi | Faol va muddati o'tmagan band yoki `null`. |
 | `cancel_booking(booking_id)` | yo'lovchi | O'z faol bandini bekor qiladi; haydovchiga xabar yuboriladi. |
@@ -188,8 +212,8 @@ Bo'sh o'rindiq = jami − o'tirgan − (faol va muddati o'tmagan bandlar). Mudda
 
 ## Sinov uchun SQL
 
-Yo'lovchi ekranlari tayyor bo'lgunga qadar haydovchi ekranini sinash uchun band qo'lda yaratiladi:
-`docs/sql-snippets/insert_booking.sql`.
+Yo'lovchi band qilish ekrani tayyor bo'lgunga qadar haydovchi ekranini sinash uchun band qo'lda yaratiladi:
+`docs/sql-snippets/insert-booking.sql`.
 
 1. Faylda `v_driver_phone` ni haydovchining telefoni bilan almashtiring (`profiles.phone` formatida).
 2. Har safar `v_idx` ni (1..9) o'zgartiring: bitta yo'lovchida bitta faol band bo'ladi.
@@ -241,7 +265,7 @@ Haydovchini admin tasdiqlashi o'rniga `settings` dagi `driver.auto_approve = tru
 - "Yo'lga chiqdim" (kelmagan yo'lovchi bo'lsa tasdiqlash dialogi, `force` bilan), "Navbatdan chiqish" va "Yangilash".
 - `ConfirmDialog` (Paper Dialog): web'da ishlamaydigan `Alert.alert` o'rniga.
 - `get_driver_queue` kengaytirildi (migratsiya: `get_driver_queue_details`): shahar, yo'nalish nomi, oldingi/keyingi mashina, yo'lovchi ismi va telefoni.
-- `docs/sql-snippets/insert_booking.sql` yangi ekranga moslandi.
+- `docs/sql-snippets/insert-booking.sql` yangi ekranga moslandi.
 - Realtime keyingi qismlarda qo'shiladi.
 
 ### 12-qism: yo'lovchi RPC'lari (backend)
@@ -251,6 +275,16 @@ Haydovchini admin tasdiqlashi o'rniga `settings` dagi `driver.auto_approve = tru
 - `book_seat`: rol tekshiruvi, idempotentlik, navbat yozuvini `FOR UPDATE` bilan bloklash, o'rindiq soni va kutish vaqtini `settings` bo'yicha tekshirish, muddati o'tgan eski bandni yopish, haydovchiga `booking.new` xabari.
 - `cancel_booking`: avval navbat yozuvi, keyin band bloklanadi; haydovchiga `booking.cancelled` xabari.
 - `supabase/tests/database/06_book_seat.test.sql`: 21 ta pgTAP testi (band, bo'sh joydan ko'p so'rash, ikkinchi faol band, idempotentlik, kutish vaqti, chiqib ketgan mashina, bekor qilgandan keyin joy qaytishi, rollar, anon uchun telefon).
-- `05_driver_seats.test.sql` hozirgi `get_driver_queue` javob shakliga (`position`, `total_active`, `prev`, `next`, `bookings[].id`) moslandi.
+- `05_driver_seats.test.sql` hozirgi `get_driver_queue` javob shakliga moslandi.
 - Barcha DB testlari o'tadi: `npx supabase test db` (7 fayl, 123 test).
-- Mijoz tomoni (hook'lar va ekranlar) keyingi qismda.
+
+### 13-qism: yo'lovchi ekranlari (yo'nalish tanlash va navbat ro'yxati)
+
+- `src/data/passenger.ts`: `getRouteQueue`, `getActiveBooking`, `bookSeat`, `cancelBooking` va hook'lar `useRouteQueue` (har 15 soniyada qayta so'raydi), `useActiveBooking` (faqat kirgan yo'lovchi uchun).
+- `src/data/catalog.ts`: navbat sarlavhasi uchun `useRouteInfo` (yo'nalish + vokzal nomi) qo'shildi; `queryKeys.ts` kengaytirildi.
+- `app/passenger/index.tsx`: shahar → vokzal → yo'nalish tanlash; bittadan bo'lsa avtomatik tanlanadi, oxirgi tanlov AsyncStorage'da saqlanadi. Faol band bo'lsa `/passenger/booking` ga yo'naltiriladi.
+- `app/passenger/queue/[routeId].tsx`: navbat ro'yxati, "Yangilandi: X soniya oldin", pull-to-refresh, bo'sh holat. `QueueCard`: tartib raqami, mashina, "Bo'sh: 3 / 6", narx, holat belgisi, "Qo'ng'iroq" (telefon bo'lsa) va "Band qilish" (joy 0 bo'lsa o'chiq).
+- Kirmasdan ko'rish: `/passenger` va `/passenger/queue/*` ommaviy. `guards.ts` kengaytirildi (`isPublicRoute`, `redirectTo`), yangi `src/core/redirect.ts`; login sahifasi `redirectTo` ni qabul qiladi va kirgach foydalanuvchi shu ekranga qaytariladi.
+- `app/_layout.tsx`: so'rovlar keshi endi faqat haqiqiy chiqishda tozalanadi (avval kirmagan yo'lovchida ommaviy ekranlar abadiy yuklanib qolardi).
+- `/passenger/book/[entryId]` va `/passenger/booking` hozircha placeholder (14-qism).
+- Realtime 16-qismda qo'shiladi.

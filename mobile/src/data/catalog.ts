@@ -61,3 +61,28 @@ export function useRoutes(stationId: Station["id"] | undefined) {
     staleTime: STALE,
   });
 }
+// Yo'nalish + vokzal (navbat sarlavhasi uchun). RLS: faol yozuvlar ommaviy o'qiladi.
+export type RouteInfo = Route & {
+  stations: { name: string; address: string | null } | null;
+};
+
+export const getRouteInfo = async (routeId: Route["id"]): Promise<RouteInfo> => {
+  const data = await unwrap(
+    supabase
+      .from("routes")
+      .select("*, stations(name, address)")
+      .eq("id", routeId)
+      .single(),
+  );
+  // Ichma-ich select turi generatsiyada `never` bo'lib qolmasligi uchun aniq tur beramiz
+  return data as unknown as RouteInfo;
+};
+
+export function useRouteInfo(routeId: Route["id"] | undefined) {
+  return useQuery({
+    queryKey: queryKeys.catalog.route(routeId),
+    queryFn: () => getRouteInfo(routeId as Route["id"]),
+    enabled: routeId != null,
+    staleTime: STALE,
+  });
+}

@@ -1,10 +1,11 @@
-import { useRouter } from "expo-router";
-import { useState } from "react";
+import { useLocalSearchParams, useRouter } from "expo-router";
+import { useEffect, useState } from "react";
 import { Button, Text, TextInput } from "react-native-paper";
 
 import { DevHint } from "@/components/DevHint";
 import { Screen } from "@/components/Screen";
 import { useSnackbar } from "@/components/SnackbarProvider";
+import { setPendingRedirect } from "@/core/redirect";
 import { digitsFromInput, formatUzPhone, isCompletePhone, toE164 } from "@/core/phone";
 import { supabase } from "@/core/supabase";
 import { strings } from "@/l10n/strings";
@@ -12,8 +13,16 @@ import { strings } from "@/l10n/strings";
 export default function LoginScreen() {
   const router = useRouter();
   const { showError } = useSnackbar();
+  const params = useLocalSearchParams<{ redirectTo?: string | string[] }>();
+  const redirectTo = Array.isArray(params.redirectTo) ? params.redirectTo[0] : params.redirectTo;
   const [digits, setDigits] = useState("");
   const [loading, setLoading] = useState(false);
+
+  // Kirgandan keyin shu yo'lga qaytiladi (sanitizeRedirect ichida tekshiriladi).
+  // Parametr yo'q bo'lsa tegmaymiz: otp'dan "Raqamni o'zgartirish" bilan qaytilganda yo'qolmasin.
+  useEffect(() => {
+    if (redirectTo) setPendingRedirect(redirectTo);
+  }, [redirectTo]);
 
   const canSubmit = isCompletePhone(digits) && !loading;
 
