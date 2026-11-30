@@ -49,7 +49,7 @@ export default function RouteQueueScreen() {
   };
 
   const onBook = (entryId: string) => {
-    const target = `/passenger/book/${entryId}`;
+    const target = `/passenger/book/${entryId}?routeId=${routeId}`;
     if (!session) {
       // Kirgach shu band qilish ekraniga qaytariladi (guards.ts + core/redirect.ts)
       router.push({ pathname: "/login", params: { redirectTo: target } });

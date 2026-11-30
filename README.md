@@ -17,7 +17,8 @@ Hozirgi maqsad — xomaki prototip (proof of concept). U 4 ta asosiy funksiyani 
 
 - Yo'nalishni tanlaydi va navbatdagi mashinalarni ko'radi (ro'yxatdan o'tmasdan ham; haydovchi telefoni faqat kirganlarga ko'rinadi).
 - O'rindiq band qiladi (1..4 o'rindiq, kutish vaqtini tanlaydi). Band qilish uchun kirish kerak.
-- Faol bandini ko'radi va bekor qiladi.
+- Faol bandini teskari taymer bilan ko'radi va bekor qiladi.
+- Band tugagach (muddati o'tdi, "Keldi" bosildi, mashina chiqib ketdi) natijani ko'radi.
 
 **Haydovchi**
 
@@ -38,6 +39,7 @@ Bir hisob — bitta rol (ro'yxatdan o'tishda tanlanadi).
 - TanStack Query (server holati)
 - React Native Paper (Material 3)
 - Supabase JS
+- expo-crypto (idempotentlik kaliti uchun UUID)
 
 ### Backend (`supabase/`)
 
@@ -73,7 +75,7 @@ Barcha amallar PostgreSQL funksiyalari (RPC) orqali bajariladi; jadvallarga to'g
 - [x] Haydovchi funksiyalari (navbatga yozilish, navbat ekrani)
 - [x] Yo'lovchi RPC'lari (backend): navbatni ko'rish, band qilish, bekor qilish
 - [x] Yo'lovchi ekranlari: yo'nalish tanlash va navbat ro'yxati
-- [ ] Yo'lovchi ekranlari: band qilish va faol band
+- [x] Yo'lovchi ekranlari: band qilish va faol band
 - [ ] Bandlarni avtomatik bekor qilish (cron)
 - [ ] Realtime yangilanishlar
 - [ ] Testlash (hozircha faqat ma'lumotlar bazasi testlari)
@@ -169,7 +171,7 @@ Sinov raqamlari `supabase/config.jsonc` dagi `auth.sms.test_otp` bo'limida belgi
 |---|---|
 | `/passenger` | hamma (kirmasdan ham) |
 | `/passenger/queue/[routeId]` | hamma (kirmasdan ham) |
-| `/passenger/book/[entryId]` | faqat kirgan yo'lovchi |
+| `/passenger/book/[entryId]?routeId=...` | faqat kirgan yo'lovchi |
 | `/passenger/booking` | faqat kirgan yo'lovchi |
 | `/driver/*` | faqat haydovchi |
 
@@ -177,6 +179,35 @@ Sinov raqamlari `supabase/config.jsonc` dagi `auth.sms.test_otp` bo'limida belgi
 - `redirectTo` faqat `/passenger...` yo'llarini qabul qiladi (open redirect'dan himoya, `src/core/redirect.ts`).
 - Yo'naltirish qoidalari `src/core/guards.ts` da (toza funksiyalar), ildiz `app/_layout.tsx` dagi `Gate` ularni qo'llaydi.
 - So'rovlar keshi faqat haqiqiy chiqishda tozalanadi (sessiya bor edi, endi yo'q). Kirmagan yo'lovchi ommaviy ekranlarni ko'rganda tozalanmaydi.
+- Faol bandi bor yo'lovchi `/passenger` ga kirsa, avtomatik `/passenger/booking` ga o'tkaziladi.
+- `/passenger/book/[entryId]` `routeId` query parametrisiz ochilsa, `/passenger` ga qaytariladi: mashina shu yo'nalishning navbat ro'yxatidan topiladi.
+
+## Yo'lovchi ekranlari
+
+### Band qilish (`/passenger/book/[entryId]`)
+
+- Tanlangan mashinaning qisqa kartasi (o'rin, rusumi, rangi, raqami, bo'sh joy, narx).
+- O'rindiq soni: `1..min(4, settings'dagi max_seats, bo'sh joy)`.
+- Kutish vaqti: `settings` dagi `booking.wait_options_min` bo'yicha chiplar. 1 va 5 daqiqalik variantlar faqat `__DEV__` rejimida "Sinov" belgisi bilan ko'rinadi.
+- Jami narx = o'rindiqlar × narx, "To'lov naqd, haydovchiga to'laysiz".
+- `idempotency_key` ekran ochilganda bir marta yaratiladi, qayta urinishlarda o'sha ishlatiladi; tugma bosilgach o'chadi.
+- Xatolar: `SEATS_UNAVAILABLE` → "Afsus, joy qolmadi" dialogi; `ALREADY_HAS_ACTIVE_BOOKING` → faol band ekraniga; `ENTRY_NOT_BOOKABLE` → "Mashina navbatdan chiqib ketgan".
+
+### Faol band (`/passenger/booking`)
+
+- Katta teskari taymer. Qurilma soatiga ishonilmaydi: serverdan kelgan `seconds_left` bilan sinxronlanadi, keyin lokal sanaladi.
+- Mashina, haydovchi ismi, "Qo'ng'iroq", o'rindiqlar, jami narx, navbatdagi o'rin.
+- "Bekor qilish" (tasdiqlash dialogi bilan) → `cancel_booking` → `/passenger`.
+- Taymer 0 ga yetganda ekran serverdan holatni qayta so'raydi; faol band bor ekan `get_active_booking` har 7 soniyada so'raladi.
+- `get_active_booking` `null` qaytarsa, `bookings` jadvalidan (RLS: faqat o'ziniki) eng so'nggi band o'qiladi va natija ko'rsatiladi:
+
+| Holat | Matn |
+|---|---|
+| `expired` (yoki muddati o'tgan, lekin cron hali yopmagan `active`) | Band muddati tugadi, o'rindiq bo'shatildi |
+| `seated` | Yo'lga xayrli bo'lsin! |
+| `cancelled`, sabab `driver_departed` / `driver_left` | Mashina chiqib ketdi, bandingiz bekor bo'ldi (+ "Boshqa mashina tanlash") |
+
+Eski natija qayta ko'rsatilmasligi uchun u faqat shu ekranda faol band ko'rilgan bo'lsa yoki band 10 daqiqa ichida yopilgan bo'lsa chiqadi.
 
 ## Loyiha tuzilmasi
 
@@ -188,9 +219,9 @@ navbat-taksi/
     src/
       core/       supabase klienti, auth, guards, redirect, xatolar, useCountdown, format
       l10n/       barcha matnlar (strings.ts)
-      data/       TanStack Query hook'lari va RPC chaqiruvlari (catalog, driver, driverQueue, passenger)
+      data/       TanStack Query hook'lari va RPC chaqiruvlari (catalog, driver, driverQueue, passenger, queryKeys)
       features/   ekranlar (driver/, passenger/ ...)
-      components/ umumiy komponentlar (ConfirmDialog, Screen, ScreenContainer ...)
+      components/ umumiy komponentlar (ConfirmDialog, InfoDialog, Screen, ScreenContainer, Stepper ...)
       types/      database.ts (generatsiya qilinadi)
   supabase/   config.jsonc, migrations/, functions/, seed.sql
     tests/
@@ -212,15 +243,13 @@ Bo'sh o'rindiq = jami − o'tirgan − (faol va muddati o'tmagan bandlar). Mudda
 
 ## Sinov uchun SQL
 
-Yo'lovchi band qilish ekrani tayyor bo'lgunga qadar haydovchi ekranini sinash uchun band qo'lda yaratiladi:
-`docs/sql-snippets/insert-booking.sql`.
+Qo'lda sinash uchun `docs/sql-snippets/` dagi skriptlar ishlatiladi (faqat lokal baza uchun, RLS va RPC'larni chetlab o'tadi):
 
-1. Faylda `v_driver_phone` ni haydovchining telefoni bilan almashtiring (`profiles.phone` formatida).
-2. Har safar `v_idx` ni (1..9) o'zgartiring: bitta yo'lovchida bitta faol band bo'ladi.
-3. Supabase Studio → SQL Editor'da ishga tushiring (lokal baza uchun).
-4. Haydovchi ekranida "Yangilash" bosing.
+- `insert-booking.sql` — sinov yo'lovchisi va band yaratadi. `v_driver_phone` ni haydovchi telefoni bilan almashtiring, har safar `v_idx` ni (1..9) o'zgartiring.
+- `expire-booking-now.sql` — faol band muddatini o'tmishga suradi (muddati tugash stsenariysini sinash uchun).
+- `approve-driver.sql` — haydovchini qo'lda tasdiqlash (`driver.auto_approve = false` bo'lganda).
 
-Muddati tugashini tekshirish uchun `v_expires_in_sec := 30` qiling. Skript RLS va `book_seat` ni chetlab o'tadi, shuning uchun faqat lokal bazada ishlating.
+Supabase Studio → SQL Editor'da ishga tushiring. Muddati tugashini tez sinash uchun band yaratishda 1 yoki 5 daqiqalik kutishni (faqat `__DEV__` da ko'rinadi) tanlang.
 
 ## Prototipda yo'q
 
@@ -274,17 +303,25 @@ Haydovchini admin tasdiqlashi o'rniga `settings` dagi `driver.auto_approve = tru
 - `get_route_queue` ochiq (anon + authenticated); haydovchi telefoni faqat kirgan foydalanuvchiga beriladi.
 - `book_seat`: rol tekshiruvi, idempotentlik, navbat yozuvini `FOR UPDATE` bilan bloklash, o'rindiq soni va kutish vaqtini `settings` bo'yicha tekshirish, muddati o'tgan eski bandni yopish, haydovchiga `booking.new` xabari.
 - `cancel_booking`: avval navbat yozuvi, keyin band bloklanadi; haydovchiga `booking.cancelled` xabari.
-- `supabase/tests/database/06_book_seat.test.sql`: 21 ta pgTAP testi (band, bo'sh joydan ko'p so'rash, ikkinchi faol band, idempotentlik, kutish vaqti, chiqib ketgan mashina, bekor qilgandan keyin joy qaytishi, rollar, anon uchun telefon).
+- `supabase/tests/database/06_book_seat.test.sql`: 21 ta pgTAP testi.
 - `05_driver_seats.test.sql` hozirgi `get_driver_queue` javob shakliga moslandi.
 - Barcha DB testlari o'tadi: `npx supabase test db` (7 fayl, 123 test).
 
 ### 13-qism: yo'lovchi ekranlari (yo'nalish tanlash va navbat ro'yxati)
 
-- `src/data/passenger.ts`: `getRouteQueue`, `getActiveBooking`, `bookSeat`, `cancelBooking` va hook'lar `useRouteQueue` (har 15 soniyada qayta so'raydi), `useActiveBooking` (faqat kirgan yo'lovchi uchun).
-- `src/data/catalog.ts`: navbat sarlavhasi uchun `useRouteInfo` (yo'nalish + vokzal nomi) qo'shildi; `queryKeys.ts` kengaytirildi.
+- `src/data/passenger.ts`: `getRouteQueue`, `getActiveBooking`, `bookSeat`, `cancelBooking` va hook'lar `useRouteQueue` (har 15 soniyada qayta so'raydi), `useActiveBooking`.
+- `src/data/catalog.ts`: navbat sarlavhasi uchun `useRouteInfo`; `queryKeys.ts` kengaytirildi.
 - `app/passenger/index.tsx`: shahar → vokzal → yo'nalish tanlash; bittadan bo'lsa avtomatik tanlanadi, oxirgi tanlov AsyncStorage'da saqlanadi. Faol band bo'lsa `/passenger/booking` ga yo'naltiriladi.
-- `app/passenger/queue/[routeId].tsx`: navbat ro'yxati, "Yangilandi: X soniya oldin", pull-to-refresh, bo'sh holat. `QueueCard`: tartib raqami, mashina, "Bo'sh: 3 / 6", narx, holat belgisi, "Qo'ng'iroq" (telefon bo'lsa) va "Band qilish" (joy 0 bo'lsa o'chiq).
-- Kirmasdan ko'rish: `/passenger` va `/passenger/queue/*` ommaviy. `guards.ts` kengaytirildi (`isPublicRoute`, `redirectTo`), yangi `src/core/redirect.ts`; login sahifasi `redirectTo` ni qabul qiladi va kirgach foydalanuvchi shu ekranga qaytariladi.
-- `app/_layout.tsx`: so'rovlar keshi endi faqat haqiqiy chiqishda tozalanadi (avval kirmagan yo'lovchida ommaviy ekranlar abadiy yuklanib qolardi).
-- `/passenger/book/[entryId]` va `/passenger/booking` hozircha placeholder (14-qism).
-- Realtime 16-qismda qo'shiladi.
+- `app/passenger/queue/[routeId].tsx`: navbat ro'yxati, "Yangilandi: X soniya oldin", pull-to-refresh, bo'sh holat. `QueueCard`: tartib raqami, mashina, "Bo'sh: 3 / 6", narx, holat belgisi, "Qo'ng'iroq" va "Band qilish".
+- Kirmasdan ko'rish: `/passenger` va `/passenger/queue/*` ommaviy. `guards.ts` kengaytirildi, yangi `src/core/redirect.ts`; login sahifasi `redirectTo` ni qabul qiladi.
+- `app/_layout.tsx`: so'rovlar keshi endi faqat haqiqiy chiqishda tozalanadi.
+
+### 14-qism: band qilish va faol band ekranlari
+
+- `app/passenger/book/[entryId].tsx`: o'rindiq soni (Stepper), kutish vaqti chiplari (`settings` dan; 1 va 5 daqiqa faqat `__DEV__` da "Sinov" belgisi bilan), jami narx, bir marta yaratiladigan `idempotency_key`, xatolar uchun dialoglar (`InfoDialog`).
+- `app/passenger/booking.tsx`: serverdan kelgan `seconds_left` bilan sinxronlangan teskari taymer, mashina va haydovchi ma'lumoti, "Qo'ng'iroq", "Bekor qilish" (`ConfirmDialog`), taymer 0 ga yetganda serverdan qayta so'rash, faol band bor ekan har 7 soniyada so'rash.
+- Band tugagach `bookings` jadvalidan eng so'nggi band o'qilib, natija ko'rsatiladi (muddati tugadi / yo'lga xayrli bo'lsin / mashina chiqib ketdi + "Boshqa mashina tanlash").
+- `src/data/passenger.ts`: `getLatestBooking`, `useLatestBooking`, `useBookingSettings`; `queryKeys.ts` va `strings.ts` kengaytirildi.
+- Yangi komponent `src/components/InfoDialog.tsx` (bitta tugmali xabar oynasi).
+- `[routeId].tsx` dagi "Band qilish" endi `?routeId=...` ni ham uzatadi.
+- Ma'lum cheklov: cron hali yo'q, shuning uchun muddati o'tgan band bazada `active` bo'lib qoladi (mijoz uni "muddati tugadi" deb hisoblaydi). Cron va realtime keyingi qismlarda.

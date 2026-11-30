@@ -6,6 +6,7 @@ import { useProfile } from "@/data/profile";
 import { queryKeys } from "@/data/queryKeys";
 import { unwrap } from "@/data/unwrap";
 import { strings } from "@/l10n/strings";
+import type { Tables } from "@/types/db";
 
 // ---- get_route_queue natijasi (migratsiya: passenger_rpc) ----
 
@@ -45,6 +46,12 @@ export type PassengerBooking = {
   driver: { name: string | null; phone: string | null };
 };
 
+// bookings jadvalidan o'qiladigan yakuniy holat (RLS: faqat o'ziniki)
+export type LatestBooking = Pick<
+  Tables<"bookings">,
+  "id" | "status" | "cancel_reason" | "expires_at" | "closed_at" | "seats"
+>;
+
 // ---- RPC funksiyalar ----
 
 // Ommaviy: anon ham chaqira oladi
@@ -59,8 +66,8 @@ export async function getActiveBooking(): Promise<PassengerBooking | null> {
   return data as unknown as PassengerBooking | null;
 }
 
-// Quyidagi ikkitasida unwrap ishlatilmaydi: 14-qismda xato kodi
-// (SEATS_UNAVAILABLE va h.k.) asl holida kerak bo'ladi.
+// Quyidagi ikkitasida unwrap ishlatilmaydi: xato kodi (SEATS_UNAVAILABLE va h.k.)
+// asl holida kerak (getErrorCode ishlatadi).
 export async function bookSeat(input: {
   queueEntryId: string;
   seats: number;
@@ -85,6 +92,18 @@ export async function cancelBooking(bookingId: string): Promise<PassengerBooking
   return data as unknown as PassengerBooking;
 }
 
+// Eng so'nggi band (har qanday holatda); umuman band bo'lmasa null
+export async function getLatestBooking(): Promise<LatestBooking | null> {
+  const rows = await unwrap(
+    supabase
+      .from("bookings")
+      .select("id, status, cancel_reason, expires_at, closed_at, seats")
+      .order("created_at", { ascending: false })
+      .limit(1),
+  );
+  return rows[0] ?? null;
+}
+
 // ---- Hook'lar ----
 
 export function useRouteQueue(routeId: string | undefined) {
@@ -96,7 +115,8 @@ export function useRouteQueue(routeId: string | undefined) {
   });
 }
 
-// Faqat kirgan yo'lovchi uchun (get_active_booking boshqa rolga FORBIDDEN beradi)
+// Faqat kirgan yo'lovchi uchun (get_active_booking boshqa rolga FORBIDDEN beradi).
+// Faol band bor ekan, har 7 soniyada qayta so'raydi (tugaganini aniqlash uchun).
 export function useActiveBooking() {
   const { session } = useSession();
   const { data: profile } = useProfile();
@@ -105,6 +125,47 @@ export function useActiveBooking() {
     queryKey: queryKeys.passenger.activeBooking(userId),
     queryFn: getActiveBooking,
     enabled: !!userId && profile?.role === "passenger",
+    refetchInterval: (query) => (query.state.data ? 7_000 : false),
+  });
+}
+
+// Faol band tugagach yakuniy holatni o'qish (faqat enabled = true bo'lganda)
+export function useLatestBooking(enabled: boolean) {
+  const { session } = useSession();
+  const userId = session?.user.id;
+  return useQuery({
+    queryKey: queryKeys.passenger.latestBooking(userId),
+    queryFn: getLatestBooking,
+    enabled: enabled && !!userId,
+    gcTime: 0, // eski natija keshda qolib, keyingi safar ko'rinmasin
+  });
+}
+
+// settings: kutish variantlari va maksimal o'rindiq soni
+export type BookingSettings = { waitOptions: number[]; maxSeats: number };
+
+export function useBookingSettings() {
+  return useQuery({
+    queryKey: queryKeys.passenger.bookingSettings,
+    staleTime: 5 * 60 * 1000,
+    queryFn: async (): Promise<BookingSettings> => {
+      const rows = await unwrap(
+        supabase
+          .from("settings")
+          .select("key, value")
+          .in("key", ["booking.wait_options_min", "booking.max_seats"]),
+      );
+      const map = new Map(rows.map((r) => [r.key, r.value]));
+      const waits = map.get("booking.wait_options_min");
+      const max = map.get("booking.max_seats");
+      const waitOptions = Array.isArray(waits)
+        ? waits.filter((x): x is number => typeof x === "number")
+        : [15, 30, 60]; // taxmin: kalit topilmasa
+      return {
+        waitOptions,
+        maxSeats: typeof max === "number" ? max : 4,
+      };
+    },
   });
 }
 

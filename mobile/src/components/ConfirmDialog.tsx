@@ -1,3 +1,4 @@
+import { StyleSheet } from "react-native";
 import { Button, Dialog, Portal, Text } from "react-native-paper";
 
 type Props = {
@@ -24,7 +25,7 @@ export function ConfirmDialog({
 }: Props) {
   return (
     <Portal>
-      <Dialog visible={visible} onDismiss={loading ? undefined : onCancel}>
+      <Dialog style={styles.dialog} visible={visible} onDismiss={loading ? undefined : onCancel}>
         <Dialog.Title>{title}</Dialog.Title>
         <Dialog.Content>
           <Text variant="bodyLarge">{message}</Text>
@@ -51,3 +52,11 @@ export function ConfirmDialog({
     </Portal>
   );
 }
+
+const styles = StyleSheet.create({
+  dialog: {
+    maxWidth: 600,
+    alignSelf: "center",
+    width: "100%"
+  }
+})

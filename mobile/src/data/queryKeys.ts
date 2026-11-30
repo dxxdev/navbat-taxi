@@ -13,5 +13,7 @@ export const queryKeys = {
   passenger: {
     routeQueue: (routeId: unknown) => ["passenger", "route-queue", routeId] as const,
     activeBooking: (userId: unknown) => ["passenger", "active-booking", userId] as const,
+    latestBooking: (userId: unknown) => ["passenger", "latest-booking", userId] as const,
+    bookingSettings: ["passenger", "booking-settings"] as const,
   },
 };
