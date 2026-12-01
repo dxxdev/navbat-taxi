@@ -76,7 +76,7 @@ Barcha amallar PostgreSQL funksiyalari (RPC) orqali bajariladi; jadvallarga to'g
 - [x] Yo'lovchi RPC'lari (backend): navbatni ko'rish, band qilish, bekor qilish
 - [x] Yo'lovchi ekranlari: yo'nalish tanlash va navbat ro'yxati
 - [x] Yo'lovchi ekranlari: band qilish va faol band
-- [ ] Bandlarni avtomatik bekor qilish (cron)
+- [x] Bandlarni avtomatik bekor qilish (cron, DB)
 - [ ] Realtime yangilanishlar
 - [ ] Testlash (hozircha faqat ma'lumotlar bazasi testlari)
 - [ ] Android build
@@ -225,7 +225,7 @@ navbat-taksi/
       types/      database.ts (generatsiya qilinadi)
   supabase/   config.jsonc, migrations/, functions/, seed.sql
     tests/
-      database/   pgTAP testlari (01..06)
+      database/   pgTAP testlari (01..07)
   docs/       sql-snippets/ (qo'lda ishlatiladigan SQL'lar), test-accounts.md
   scripts/    dev-up.sh, sync-env.sh, run-web.sh, run-android.sh
 ```
@@ -248,6 +248,7 @@ Qo'lda sinash uchun `docs/sql-snippets/` dagi skriptlar ishlatiladi (faqat lokal
 - `insert-booking.sql` — sinov yo'lovchisi va band yaratadi. `v_driver_phone` ni haydovchi telefoni bilan almashtiring, har safar `v_idx` ni (1..9) o'zgartiring.
 - `expire-booking-now.sql` — faol band muddatini o'tmishga suradi (muddati tugash stsenariysini sinash uchun).
 - `approve-driver.sql` — haydovchini qo'lda tasdiqlash (`driver.auto_approve = false` bo'lganda).
+- `cron_status.sql` — `pg_cron` vazifasi (`expire_bookings`) holati va oxirgi ishga tushishlar (`cron.job`, `cron.job_run_details`).
 
 Supabase Studio → SQL Editor'da ishga tushiring. Muddati tugashini tez sinash uchun band yaratishda 1 yoki 5 daqiqalik kutishni (faqat `__DEV__` da ko'rinadi) tanlang.
 
@@ -325,3 +326,15 @@ Haydovchini admin tasdiqlashi o'rniga `settings` dagi `driver.auto_approve = tru
 - Yangi komponent `src/components/InfoDialog.tsx` (bitta tugmali xabar oynasi).
 - `[routeId].tsx` dagi "Band qilish" endi `?routeId=...` ni ham uzatadi.
 - Ma'lum cheklov: cron hali yo'q, shuning uchun muddati o'tgan band bazada `active` bo'lib qoladi (mijoz uni "muddati tugadi" deb hisoblaydi). Cron va realtime keyingi qismlarda.
+### 15-qism: bandning avtomatik bekor qilinishi (DB)
+
+- Migratsiya `expire_bookings`: `pg_cron` kengaytmasi (`pg_catalog` sxemasiga) va `private.expire_bookings() returns int`.
+- Funksiya muddati o'tgan faol bandlarni (`status = 'active'` va `expires_at <= now()`) `FOR UPDATE SKIP LOCKED` bilan tanlab, `status = 'expired'` va `closed_at = now()` qiladi. Yo'lovchiga `booking.expired` (`booking_id`), haydovchiga `booking.expired_driver` (`booking_id`, `seats`) xabari yoziladi. Yopilgan bandlar soni qaytariladi.
+- Idempotent: yopilgan band qayta tanlanmaydi, shuning uchun ikkinchi chaqiruvda hech narsa o'zgarmaydi va xabar ikki marta yozilmaydi.
+- Qulf tartibi buzilmaydi: faqat `bookings` qulflanadi va `skip locked` hech narsani kutmaydi, shuning uchun RPC'lar ("Keldi", bekor qilish) bilan deadlock bo'lmaydi.
+- Cron vazifasi `expire_bookings` har 30 soniyada ishlaydi (`'30 seconds'`). Agar mavjud `pg_cron` versiyasi soniyali jadvalni qabul qilmasa, migratsiya avtomatik har daqiqaga (`* * * * *`) tushadi.
+- Hisob taymerga bog'liq emas: `private.seats_free()` `expires_at > now()` bo'yicha hisoblaydi, shuning uchun cron kechiksa ham muddati o'tgan band joyni band qilib turmaydi. Cron faqat holat va xabarlar uchun.
+- `supabase/tests/database/07_expire_bookings.test.sql`: 14 ta pgTAP testi (cron'dan oldin ham joy bo'shligi, `expired` holati va ikkala xabar, `seated` / `cancelled` / muddati bor bandlarga tegilmasligi, idempotentlik, `authenticated` chaqira olmasligi, cron vazifasi mavjudligi).
+- `docs/sql-snippets/cron_status.sql`: cron holatini ko'rish.
+- `public` sxema o'zgarmagani uchun `npm run gen:types` kerak emas.
+- Ma'lum cheklov: muddati o'tgan band bazada 30 soniyagacha (zaxira variantda 60 soniyagacha) `active` bo'lib qolishi mumkin; bu hisobga ta'sir qilmaydi. `cron.job_run_details` jadvali tozalanmaydi (production uchun alohida vazifa kerak). Xabarlar faqat `notifications` ga yoziladi, yuborilmaydi.
