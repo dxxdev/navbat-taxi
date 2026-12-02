@@ -88,7 +88,7 @@ export async function markArrived(bookingId: string): Promise<void> {
 
 // ---- Query hook'lar ----
 
-// Hozircha qo'lda yangilanadi (realtime 16-qismda)
+// Yangilanish: useUserEvents va useRouteQueueRealtime (DriverQueueScreen ichida)
 export function useDriverQueue() {
   return useQuery({ queryKey: driverQueueKey, queryFn: getDriverQueue });
 }

@@ -111,12 +111,12 @@ export function useRouteQueue(routeId: string | undefined) {
     queryKey: queryKeys.passenger.routeQueue(routeId),
     queryFn: () => getRouteQueue(routeId as string),
     enabled: !!routeId,
-    refetchInterval: 15_000, // Realtime 16-qismda qo'shiladi
+    // Yangilanish: useRouteQueueRealtime (signal + zaxira polling)
   });
 }
 
 // Faqat kirgan yo'lovchi uchun (get_active_booking boshqa rolga FORBIDDEN beradi).
-// Faol band bor ekan, har 7 soniyada qayta so'raydi (tugaganini aniqlash uchun).
+// Yangilanish: useUserEvents va useRouteQueueRealtime (signal + zaxira polling).
 export function useActiveBooking() {
   const { session } = useSession();
   const { data: profile } = useProfile();
@@ -125,7 +125,6 @@ export function useActiveBooking() {
     queryKey: queryKeys.passenger.activeBooking(userId),
     queryFn: getActiveBooking,
     enabled: !!userId && profile?.role === "passenger",
-    refetchInterval: (query) => (query.state.data ? 7_000 : false),
   });
 }
 

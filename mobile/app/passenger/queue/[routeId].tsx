@@ -1,7 +1,19 @@
 import { Href, useLocalSearchParams, useRouter } from "expo-router";
 import { useEffect, useState } from "react";
-import { FlatList, Linking, RefreshControl, StyleSheet, View } from "react-native";
-import { ActivityIndicator, Button, IconButton, Snackbar, Text } from "react-native-paper";
+import {
+  FlatList,
+  Linking,
+  RefreshControl,
+  StyleSheet,
+  View,
+} from "react-native";
+import {
+  ActivityIndicator,
+  Button,
+  IconButton,
+  Snackbar,
+  Text,
+} from "react-native-paper";
 
 import { ScreenContainer } from "@/components/ScreenContainer";
 import { useSession } from "@/core/auth";
@@ -9,6 +21,8 @@ import { useRouteInfo } from "@/data/catalog";
 import { queryErrorText, useRouteQueue } from "@/data/passenger";
 import { strings } from "@/l10n/strings";
 import { QueueCard } from "@/features/passenger/QueueCard";
+import { LiveDot } from "@/components/LiveDot";
+import { useRouteQueueRealtime } from "@/core/realtime";
 
 const s = strings.passenger;
 
@@ -19,6 +33,7 @@ export default function RouteQueueScreen() {
 
   const route = useRouteInfo(routeId);
   const queue = useRouteQueue(routeId);
+  const live = useRouteQueueRealtime(routeId);
 
   const [snack, setSnack] = useState<string | null>(null);
   const [refreshing, setRefreshing] = useState(false);
@@ -75,15 +90,20 @@ export default function RouteQueueScreen() {
   const header = (
     <View style={styles.header}>
       <View style={styles.titleRow}>
-        <IconButton icon="arrow-left" accessibilityLabel={s.back} onPress={goBack} />
+        <IconButton
+          icon="arrow-left"
+          accessibilityLabel={s.back}
+          onPress={goBack}
+        />
         <Text variant="titleLarge" style={styles.flex}>
           {title}
         </Text>
       </View>
       {queue.data ? (
-        <Text variant="bodyMedium" style={styles.updated}>
-          {s.queueUpdated(secondsAgo)}
-        </Text>
+        <View style={styles.updatedRow}>
+          <Text variant="bodyMedium">{s.queueUpdated(secondsAgo)}</Text>
+          <LiveDot connected={live.connected} />
+        </View>
       ) : null}
     </View>
   );
@@ -95,7 +115,11 @@ export default function RouteQueueScreen() {
     body = (
       <View style={styles.center}>
         <Text variant="bodyLarge">{queryErrorText(queue.error)}</Text>
-        <Button mode="contained" contentStyle={styles.btn} onPress={() => void queue.refetch()}>
+        <Button
+          mode="contained"
+          contentStyle={styles.btn}
+          onPress={() => void queue.refetch()}
+        >
           {strings.common.retry}
         </Button>
       </View>
@@ -105,13 +129,17 @@ export default function RouteQueueScreen() {
       <FlatList
         data={queue.data?.items ?? []}
         keyExtractor={(i) => i.entry_id}
-        renderItem={({ item }) => <QueueCard item={item} onBook={onBook} onCall={onCall} />}
+        renderItem={({ item }) => (
+          <QueueCard item={item} onBook={onBook} onCall={onCall} />
+        )}
         ListEmptyComponent={
           <Text variant="bodyLarge" style={styles.empty}>
             {s.queueEmpty}
           </Text>
         }
-        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
+        refreshControl={
+          <RefreshControl refreshing={refreshing} onRefresh={onRefresh} />
+        }
       />
     );
   }
@@ -120,7 +148,11 @@ export default function RouteQueueScreen() {
     <ScreenContainer>
       {header}
       <View style={styles.flex}>{body}</View>
-      <Snackbar visible={snack !== null} onDismiss={() => setSnack(null)} duration={4000}>
+      <Snackbar
+        visible={snack !== null}
+        onDismiss={() => setSnack(null)}
+        duration={4000}
+      >
         {snack ?? ""}
       </Snackbar>
     </ScreenContainer>
@@ -131,7 +163,12 @@ const styles = StyleSheet.create({
   flex: { flex: 1 },
   header: { gap: 4, marginBottom: 12 },
   titleRow: { flexDirection: "row", alignItems: "center", gap: 4 },
-  updated: { marginLeft: 12 },
+  updatedRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 12,
+    marginLeft: 12,
+  },
   loader: { marginTop: 48 },
   center: { gap: 16, paddingVertical: 32 },
   empty: { textAlign: "center", marginTop: 32 },

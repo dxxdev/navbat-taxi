@@ -24,9 +24,16 @@ import { theme } from "@/core/theme";
 import { useProfile } from "@/data/profile";
 import { strings } from "@/l10n/strings";
 import { useMyDriver } from "@/data/driver";
+import { useRealtimeResume } from "@/core/realtime";
 
 // Sessiya va profil tayyor bo'lguncha native splash ko'rinib turadi
 SplashScreen.preventAutoHideAsync();
+
+// Ilova/tab oldinga qaytganda kanallarni qayta ulaydi va jonli query'larni yangilaydi
+function RealtimeResume() {
+  useRealtimeResume();
+  return null;
+}
 
 // Haydovchi yo'naltirishi: Provider'lar ichida ishlashi uchun alohida komponent.
 function DriverGuard() {
@@ -57,6 +64,7 @@ export default function RootLayout() {
             <Gate />
           </SnackbarProvider>
           <DriverGuard />
+          <RealtimeResume />
         </AuthProvider>
       </QueryClientProvider>
     </PaperProvider>

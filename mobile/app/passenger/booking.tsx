@@ -2,7 +2,14 @@ import { useQueryClient } from "@tanstack/react-query";
 import { Redirect, useRouter, type Href } from "expo-router";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Linking, ScrollView, StyleSheet, View } from "react-native";
-import { ActivityIndicator, Button, Card, Snackbar, Text, useTheme } from "react-native-paper";
+import {
+  ActivityIndicator,
+  Button,
+  Card,
+  Snackbar,
+  Text,
+  useTheme,
+} from "react-native-paper";
 
 import { ConfirmDialog } from "@/components/ConfirmDialog";
 import { ScreenContainer } from "@/components/ScreenContainer";
@@ -20,18 +27,28 @@ import {
 } from "@/data/passenger";
 import { queryKeys } from "@/data/queryKeys";
 import { strings } from "@/l10n/strings";
+import { LiveDot } from "@/components/LiveDot";
+import { useRouteQueueRealtime, useUserEvents } from "@/core/realtime";
 
 const s = strings.passenger;
 const RECENT_MS = 10 * 60 * 1000; // shu vaqtdan eski yakuniy natija qayta ko'rsatilmaydi
 
-type Outcome = "expired" | "seated" | "driverGone" | "cancelled" | "byPassenger";
+type Outcome =
+  | "expired"
+  | "seated"
+  | "driverGone"
+  | "cancelled"
+  | "byPassenger";
 
 // Yakuniy holat. Cron kechiksa band 'active' bo'lib qoladi, lekin muddati o'tgan
 // (get_active_booking uni null qaytargan), shuning uchun u ham "tugadi" hisoblanadi.
 function outcomeOf(b: LatestBooking): Outcome {
   if (b.status === "seated") return "seated";
   if (b.status === "expired" || b.status === "active") return "expired";
-  if (b.cancel_reason === "driver_departed" || b.cancel_reason === "driver_left") {
+  if (
+    b.cancel_reason === "driver_departed" ||
+    b.cancel_reason === "driver_left"
+  ) {
     return "driverGone";
   }
   if (b.cancel_reason === "passenger") return "byPassenger";
@@ -59,6 +76,11 @@ export default function BookingScreen() {
   // Render paytida state'ni moslashtirish (React tavsiya qilgan usul).
   const [last, setLast] = useState<PassengerBooking | null>(null);
   if (booking && booking !== last) setLast(booking);
+  // Shaxsiy hodisalar (hold bo'ldi / muddati tugadi / mashina chiqdi) va navbat o'rni o'zgarishi
+  const userLive = useUserEvents(userId);
+  useRouteQueueRealtime(booking?.entry.route_id, [
+    queryKeys.passenger.activeBooking(userId),
+  ]);
 
   const [leaving, setLeaving] = useState(false);
   const [cancelOpen, setCancelOpen] = useState(false);
@@ -69,7 +91,9 @@ export default function BookingScreen() {
   const expiresAt = useMemo(
     () =>
       booking
-        ? new Date(active.dataUpdatedAt + booking.seconds_left * 1000).toISOString()
+        ? new Date(
+            active.dataUpdatedAt + booking.seconds_left * 1000,
+          ).toISOString()
         : null,
     [booking, active.dataUpdatedAt],
   );
@@ -97,7 +121,9 @@ export default function BookingScreen() {
 
   const goChoose = () => {
     const routeId = last?.entry.route_id;
-    router.replace((routeId ? `/passenger/queue/${routeId}` : "/passenger") as Href);
+    router.replace(
+      (routeId ? `/passenger/queue/${routeId}` : "/passenger") as Href,
+    );
   };
 
   const onCall = async (phone: string) => {
@@ -129,13 +155,21 @@ export default function BookingScreen() {
   // ---- Holatlar ----
   let body;
 
-  if (leaving || active.isLoading || (booking === undefined && !active.isError)) {
+  if (
+    leaving ||
+    active.isLoading ||
+    (booking === undefined && !active.isError)
+  ) {
     body = <ActivityIndicator size="large" style={styles.loader} />;
   } else if (booking === undefined) {
     body = (
       <View style={styles.gap}>
         <Text variant="bodyLarge">{queryErrorText(active.error)}</Text>
-        <Button mode="contained" contentStyle={styles.btn} onPress={() => void active.refetch()}>
+        <Button
+          mode="contained"
+          contentStyle={styles.btn}
+          onPress={() => void active.refetch()}
+        >
           {strings.common.retry}
         </Button>
       </View>
@@ -165,11 +199,16 @@ export default function BookingScreen() {
             <Text variant="bodyLarge">{`${s.seatsBooked}: ${booking.seats}`}</Text>
             <Text variant="bodyLarge">
               {`${s.queuePositionLabel}: ${
-                booking.queue_position !== null ? s.queuePosition(booking.queue_position) : "—"
+                booking.queue_position !== null
+                  ? s.queuePosition(booking.queue_position)
+                  : "—"
               }`}
             </Text>
             <Text variant="titleLarge">{formatSom(booking.total_fare)}</Text>
-            <Text variant="bodySmall" style={{ color: theme.colors.onSurfaceVariant }}>
+            <Text
+              variant="bodySmall"
+              style={{ color: theme.colors.onSurfaceVariant }}
+            >
               {s.payCash}
             </Text>
           </Card.Content>
@@ -204,7 +243,8 @@ export default function BookingScreen() {
     const outcome = b ? outcomeOf(b) : null;
     // Bu ekranda faol band ko'rilgan bo'lsa yoki band yaqinda yopilgan bo'lsa ko'rsatamiz
     const endedAt = b ? Date.parse(b.closed_at ?? b.expires_at) : 0;
-    const recent = !!last || (!!b && latest.dataUpdatedAt - endedAt < RECENT_MS);
+    const recent =
+      !!last || (!!b && latest.dataUpdatedAt - endedAt < RECENT_MS);
 
     if (!b || !outcome || outcome === "byPassenger" || !recent) {
       return <Redirect href="/passenger" />;
@@ -215,7 +255,9 @@ export default function BookingScreen() {
         <Button
           mode="contained"
           contentStyle={styles.btn}
-          onPress={outcome === "seated" ? () => router.replace("/passenger") : goChoose}
+          onPress={
+            outcome === "seated" ? () => router.replace("/passenger") : goChoose
+          }
         >
           {outcome === "seated" ? s.ok : s.chooseAnother}
         </Button>
@@ -225,9 +267,12 @@ export default function BookingScreen() {
 
   return (
     <ScreenContainer>
-      <Text variant="titleLarge" style={styles.title}>
-        {s.bookingTitle}
-      </Text>
+      <View style={styles.titleRow}>
+        <Text variant="titleLarge" style={styles.flex}>
+          {s.bookingTitle}
+        </Text>
+        <LiveDot connected={userLive.connected} />
+      </View>
       <ScrollView contentContainerStyle={styles.scroll}>{body}</ScrollView>
 
       <ConfirmDialog
@@ -240,7 +285,11 @@ export default function BookingScreen() {
         onConfirm={() => void onCancelConfirmed()}
         onCancel={() => setCancelOpen(false)}
       />
-      <Snackbar visible={snack !== null} onDismiss={() => setSnack(null)} duration={4000}>
+      <Snackbar
+        visible={snack !== null}
+        onDismiss={() => setSnack(null)}
+        duration={4000}
+      >
         {snack ?? ""}
       </Snackbar>
     </ScreenContainer>
@@ -248,6 +297,13 @@ export default function BookingScreen() {
 }
 
 const styles = StyleSheet.create({
+  flex: { flex: 1 },
+  titleRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 12,
+    marginBottom: 12,
+  },
   title: { marginBottom: 12 },
   scroll: { paddingBottom: 24 },
   loader: { marginTop: 48 },

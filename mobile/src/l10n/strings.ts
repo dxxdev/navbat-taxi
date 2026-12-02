@@ -58,7 +58,7 @@ export const strings = {
     confirm: "Tasdiqlash",
     cancel: "Bekor qilish",
   },
-    passenger: {
+  passenger: {
     welcome: (name: string) => `Xush kelibsiz, ${name}`,
     signOut: "Chiqish",
     signIn: "Kirish",
@@ -114,6 +114,10 @@ export const strings = {
     resultCancelled: "Bandingiz bekor qilindi",
     chooseAnother: "Boshqa mashina tanlash",
     ok: "Yopish",
+  },
+  live: {
+    on: "Jonli",
+    off: "Zaxira rejim",
   },
   driver: {
     menu: "Menyu",

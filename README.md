@@ -77,7 +77,7 @@ Barcha amallar PostgreSQL funksiyalari (RPC) orqali bajariladi; jadvallarga to'g
 - [x] Yo'lovchi ekranlari: yo'nalish tanlash va navbat ro'yxati
 - [x] Yo'lovchi ekranlari: band qilish va faol band
 - [x] Bandlarni avtomatik bekor qilish (cron, DB)
-- [ ] Realtime yangilanishlar
+- [x] Realtime yangilanishlar (Broadcast + zaxira polling)
 - [ ] Testlash (hozircha faqat ma'lumotlar bazasi testlari)
 - [ ] Android build
 - [ ] Web deploy
@@ -198,7 +198,7 @@ Sinov raqamlari `supabase/config.jsonc` dagi `auth.sms.test_otp` bo'limida belgi
 - Katta teskari taymer. Qurilma soatiga ishonilmaydi: serverdan kelgan `seconds_left` bilan sinxronlanadi, keyin lokal sanaladi.
 - Mashina, haydovchi ismi, "Qo'ng'iroq", o'rindiqlar, jami narx, navbatdagi o'rin.
 - "Bekor qilish" (tasdiqlash dialogi bilan) → `cancel_booking` → `/passenger`.
-- Taymer 0 ga yetganda ekran serverdan holatni qayta so'raydi; faol band bor ekan `get_active_booking` har 7 soniyada so'raladi.
+- Taymer 0 ga yetganda ekran serverdan holatni qayta so'raydi. Faol band realtime hodisalar bilan yangilanadi (zaxira rejimda har 15 soniyada so'raladi).
 - `get_active_booking` `null` qaytarsa, `bookings` jadvalidan (RLS: faqat o'ziniki) eng so'nggi band o'qiladi va natija ko'rsatiladi:
 
 | Holat | Matn |
@@ -217,11 +217,11 @@ navbat-taksi/
     app/        Expo Router marshrutlari
       (auth)/, (onboarding)/, driver/, passenger/ (index, queue/[routeId], book/[entryId], booking)
     src/
-      core/       supabase klienti, auth, guards, redirect, xatolar, useCountdown, format
+      core/       supabase klienti, auth, guards, redirect, realtime, xatolar, useCountdown, format
       l10n/       barcha matnlar (strings.ts)
       data/       TanStack Query hook'lari va RPC chaqiruvlari (catalog, driver, driverQueue, passenger, queryKeys)
       features/   ekranlar (driver/, passenger/ ...)
-      components/ umumiy komponentlar (ConfirmDialog, InfoDialog, Screen, ScreenContainer, Stepper ...)
+      components/ umumiy komponentlar (ConfirmDialog, InfoDialog, LiveDot, Screen, ScreenContainer, Stepper ...)InfoDialog, Screen, ScreenContainer, Stepper ...)
       types/      database.ts (generatsiya qilinadi)
   supabase/   config.jsonc, migrations/, functions/, seed.sql
     tests/
@@ -229,6 +229,30 @@ navbat-taksi/
   docs/       sql-snippets/ (qo'lda ishlatiladigan SQL'lar), test-accounts.md
   scripts/    dev-up.sh, sync-env.sh, run-web.sh, run-android.sh
 ```
+
+## Realtime
+
+Navbat va band o'zgarishlari Supabase Realtime **Broadcast** orqali bir zumda yetkaziladi. Signal faqat "o'zgardi" deydi, ma'lumotni mijoz RPC'dan qayta so'rab oladi (payload'da maxfiy ma'lumot yo'q).
+
+| Kanal | Turi | Hodisa | Kim tinglaydi |
+|---|---|---|---|
+| `route:<route_id>` | ochiq | `queue_changed` | hamma (anon ham) |
+| `user:<user_id>` | yopiq | `notifications.type` (`booking.new`, `booking.seated`, ...) | faqat shu foydalanuvchi |
+
+- DB trigger'lari (migratsiya `realtime_broadcast`):
+  - `private.broadcast_queue_changed()`: `queue_entries` (INSERT; `status`, `seats_total`, `seats_occupied`, `fare` o'zgarsa) va `bookings` (INSERT; `status` yoki `seats` o'zgarsa) dan keyin `realtime.send(...)`. Payload: `{route_id, changed_at}`.
+  - `private.broadcast_user_event()`: `notifications` INSERT'idan keyin yopiq `user:` kanaliga yuboradi.
+  - `realtime.messages` siyosati: foydalanuvchi faqat o'z `user:<uid>` mavzusini tinglay oladi; mijoz yopiq kanalga yoza olmaydi.
+  - `realtime.send` chaqiruvi `exception when others` ichida: broadcast ishlamasa ham asosiy amallar (band qilish, "Keldi" va h.k.) buzilmaydi, faqat `warning` yoziladi.
+- Mijoz (`src/core/realtime.ts`):
+  - `useRouteQueueRealtime(routeId)`: ochiq kanal, navbat query'sini yangilaydi.
+  - `useUserEvents(userId)`: yopiq kanal, faol band va haydovchi navbatini yangilaydi.
+  - `useRealtimeResume()`: ilova (Android) yoki tab (web) oldinga qaytganda kanallarni qayta ulaydi va jonli query'larni yangilaydi.
+  - Kanal reyestri: bitta mavzuga bitta kanal (hisoblagich bilan), oxirgi tinglovchi ketgach 500 ms dan keyin yopiladi. Bu React Strict Mode'dan va kanal oqishidan himoya qiladi.
+  - Signallar birlashtiriladi: birinchisi darhol, 1 soniya ichidagi keyingilari bitta qo'shimcha so'rovga.
+- Zaxira rejim: kanal `SUBSCRIBED` bo'lmasa yoki 30 soniya signal kelmasa, har 15 soniyada polling yoqiladi; ulanish tiklanganda ulanishdan keyin bir marta yangilanadi va polling o'chadi.
+- `LiveDot` komponenti: yashil nuqta = realtime ulangan, kulrang = zaxira rejim. Navbat ro'yxati, haydovchi navbati va faol band ekranlarida ko'rinadi.
+- Ochiq `route:*` kanallari anon uchun ishlashi uchun Realtime'da "Allow public access" yoqilgan bo'lishi kerak (lokalda default yoqilgan, hosted'da Dashboard → Realtime → Settings).
 
 ## Yo'lovchi RPC'lari
 
@@ -338,3 +362,14 @@ Haydovchini admin tasdiqlashi o'rniga `settings` dagi `driver.auto_approve = tru
 - `docs/sql-snippets/cron_status.sql`: cron holatini ko'rish.
 - `public` sxema o'zgarmagani uchun `npm run gen:types` kerak emas.
 - Ma'lum cheklov: muddati o'tgan band bazada 30 soniyagacha (zaxira variantda 60 soniyagacha) `active` bo'lib qolishi mumkin; bu hisobga ta'sir qilmaydi. `cron.job_run_details` jadvali tozalanmaydi (production uchun alohida vazifa kerak). Xabarlar faqat `notifications` ga yoziladi, yuborilmaydi.
+
+### 16-qism: Realtime (navbat va band o'zgarishlarini bir zumda yetkazish)
+
+- Migratsiya `realtime_broadcast`: `private.broadcast_queue_changed()` (ochiq `route:<route_id>` kanali, `queue_changed`), `private.broadcast_user_event()` (yopiq `user:<user_id>` kanali) va `realtime.messages` uchun siyosat (foydalanuvchi faqat o'z mavzusini tinglaydi).
+- `realtime.send` xatosi asosiy amalni buzmaydi (`exception when others` → `warning`).
+- `src/core/realtime.ts`: kanal reyestri (bitta mavzuga bitta kanal, kechiktirib yopish), `useRouteQueueRealtime`, `useUserEvents`, `useRealtimeResume`; signallarni birlashtirish; zaxira polling (kanal uzilsa yoki 30 soniya signal bo'lmasa, har 15 soniyada).
+- `src/components/LiveDot.tsx`: yashil = jonli, kulrang = zaxira rejim. Yo'lovchi navbat ro'yxati, faol band va haydovchi navbat ekraniga ulandi; `[entryId].tsx` ham navbatni jonli kuzatadi.
+- Eski `refetchInterval`'lar (`useRouteQueue` 15 s, `useActiveBooking` 7 s) olib tashlandi, polling endi `realtime.ts` ichida.
+- `app/_layout.tsx`: `RealtimeResume` (AppState / `visibilitychange` va `focus` da qayta ulanish va yangilash).
+- `public` sxema o'zgarmagani uchun `npm run gen:types` kerak emas.
+- Ma'lum cheklovlar: ko'p qatorli o'zgarishda (`expire_bookings`, `driver_depart`) har qator uchun alohida signal ketadi (mijozda birlashtiriladi); `LiveDot` faqat kanal holatiga qaraydi; push-xabarlar hali yo'q, `notifications` faqat realtime orqali yetkaziladi.

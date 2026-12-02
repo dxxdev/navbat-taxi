@@ -28,6 +28,7 @@ import {
 } from "@/data/passenger";
 import { queryKeys } from "@/data/queryKeys";
 import { strings } from "@/l10n/strings";
+import { useRouteQueueRealtime } from "@/core/realtime";
 
 const s = strings.passenger;
 const TEST_WAITS = [1, 5]; // faqat sinov uchun (__DEV__)
@@ -41,6 +42,7 @@ export default function BookScreen() {
   const { entryId, routeId } = useLocalSearchParams<{ entryId: string; routeId?: string }>();
 
   const queue = useRouteQueue(routeId);
+    useRouteQueueRealtime(routeId);
   const settings = useBookingSettings();
 
   // Kalit ekran ochilganda BIR MARTA yaratiladi; qayta urinishlarda o'sha ishlatiladi

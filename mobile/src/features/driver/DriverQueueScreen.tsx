@@ -1,6 +1,12 @@
 import { useRouter } from "expo-router";
 import { useState } from "react";
-import { Linking, RefreshControl, ScrollView, StyleSheet, View } from "react-native";
+import {
+  Linking,
+  RefreshControl,
+  ScrollView,
+  StyleSheet,
+  View,
+} from "react-native";
 import {
   ActivityIndicator,
   Button,
@@ -25,6 +31,10 @@ import {
   useMarkArrived,
 } from "@/data/driverQueue";
 import { strings } from "@/l10n/strings";
+import { LiveDot } from "@/components/LiveDot";
+import { useSession } from "@/core/auth";
+import { useRouteQueueRealtime, useUserEvents } from "@/core/realtime";
+import { queryKeys } from "@/data/queryKeys";
 
 const s = strings.driverQueue;
 const BTN_HEIGHT = 56; // >= 52
@@ -34,19 +44,28 @@ function hasErrorCode(e: unknown, code: string): boolean {
   if (typeof e !== "object" || e === null) return false;
   const o = e as { code?: unknown; message?: unknown };
   return (
-    o.code === code || (typeof o.message === "string" && o.message.includes(code))
+    o.code === code ||
+    (typeof o.message === "string" && o.message.includes(code))
   );
 }
 
 // "Oldingi" / "Keyingi" mashina satri
-function NeighborRow({ label, item }: { label: string; item: QueueNeighbor | null }) {
+function NeighborRow({
+  label,
+  item,
+}: {
+  label: string;
+  item: QueueNeighbor | null;
+}) {
   return (
     <View style={styles.neighborRow}>
       <Text variant="labelLarge" style={styles.neighborLabel}>
         {label}
       </Text>
       <Text variant="bodyLarge" style={styles.flex}>
-        {item ? `${item.position}-o'rin · ${item.model} · ${item.plate_number ?? "—"}` : "—"}
+        {item
+          ? `${item.position}-o'rin · ${item.model} · ${item.plate_number ?? "—"}`
+          : "—"}
       </Text>
     </View>
   );
@@ -61,7 +80,13 @@ type BookingRowProps = {
 };
 
 // Band qilgan yo'lovchi qatori (har bir qatorning o'z taymeri bor)
-function BookingRow({ booking, disabled, onArrived, onCall, onExpire }: BookingRowProps) {
+function BookingRow({
+  booking,
+  disabled,
+  onArrived,
+  onCall,
+  onExpire,
+}: BookingRowProps) {
   const { label, expired } = useCountdown(booking.expires_at, onExpire);
   const theme = useTheme();
 
@@ -109,6 +134,12 @@ export default function DriverQueueScreen() {
   const markArrived = useMarkArrived();
   const depart = useDepart();
   const leave = useLeaveQueue();
+  const { session } = useSession();
+  // Yangi band/bekor/muddat hodisalari (yopiq kanal) va navbat siljishi (ochiq kanal)
+  const userLive = useUserEvents(session?.user.id);
+  const routeLive = useRouteQueueRealtime(queue.data?.entry.route_id, [
+    queryKeys.driver.queue,
+  ]);
 
   const [snack, setSnack] = useState<string | null>(null);
   const [dialog, setDialog] = useState<null | "pending" | "leave">(null);
@@ -116,7 +147,10 @@ export default function DriverQueueScreen() {
   const data = queue.data;
   // Amal davomida barcha tugmalar o'chadi (ikki marta bosishdan himoya)
   const busy =
-    changeSeats.isPending || markArrived.isPending || depart.isPending || leave.isPending;
+    changeSeats.isPending ||
+    markArrived.isPending ||
+    depart.isPending ||
+    leave.isPending;
 
   // Reys yopilgach PublishScreen'ga qaytish
   const goToPublish = () => {
@@ -185,7 +219,11 @@ export default function DriverQueueScreen() {
     body = (
       <View style={styles.centerBox}>
         <Text variant="bodyLarge">{getErrorMessage(queue.error)}</Text>
-        <Button mode="contained" onPress={() => void queue.refetch()} contentStyle={styles.btnContent}>
+        <Button
+          mode="contained"
+          onPress={() => void queue.refetch()}
+          contentStyle={styles.btnContent}
+        >
           {s.refresh}
         </Button>
       </View>
@@ -194,7 +232,11 @@ export default function DriverQueueScreen() {
     body = (
       <View style={styles.centerBox}>
         <Text variant="bodyLarge">{s.noActiveEntry}</Text>
-        <Button mode="contained" onPress={goToPublish} contentStyle={styles.btnContent}>
+        <Button
+          mode="contained"
+          onPress={goToPublish}
+          contentStyle={styles.btnContent}
+        >
           {s.backToPublish}
         </Button>
       </View>
@@ -211,7 +253,10 @@ export default function DriverQueueScreen() {
         {/* 1. Sarlavha */}
         <View style={styles.header}>
           <Text variant="headlineSmall">{`${data.city_name} -> ${data.destination_name}`}</Text>
-          <Text variant="titleMedium">{s.position(data.position, data.total_active)}</Text>
+          <Text variant="titleMedium">
+            {s.position(data.position, data.total_active)}
+          </Text>
+          <LiveDot connected={userLive.connected && routeLive.connected} />
         </View>
 
         {/* 2. Oldingi va keyingi mashinalar */}
@@ -252,7 +297,9 @@ export default function DriverQueueScreen() {
               </Button>
             </View>
             {noFree ? (
-              <Text variant="bodySmall">{booked > 0 ? s.restBooked : s.vehicleFull}</Text>
+              <Text variant="bodySmall">
+                {booked > 0 ? s.restBooked : s.vehicleFull}
+              </Text>
             ) : null}
           </Card.Content>
         </Card>
@@ -316,7 +363,10 @@ export default function DriverQueueScreen() {
       <ScrollView
         contentContainerStyle={styles.scrollContent}
         refreshControl={
-          <RefreshControl refreshing={queue.isRefetching} onRefresh={() => void queue.refetch()} />
+          <RefreshControl
+            refreshing={queue.isRefetching}
+            onRefresh={() => void queue.refetch()}
+          />
         }
       >
         {/* Web'da kenglik 600 px bilan cheklanadi va markazlanadi */}
@@ -347,7 +397,11 @@ export default function DriverQueueScreen() {
         onCancel={() => setDialog(null)}
       />
 
-      <Snackbar visible={snack !== null} onDismiss={() => setSnack(null)} duration={4000}>
+      <Snackbar
+        visible={snack !== null}
+        onDismiss={() => setSnack(null)}
+        duration={4000}
+      >
         {snack ?? ""}
       </Snackbar>
     </View>
