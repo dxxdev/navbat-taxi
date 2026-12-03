@@ -5,6 +5,7 @@ import { AppState, Platform } from "react-native";
 
 import { supabase } from "@/core/supabase";
 import { queryKeys } from "@/data/queryKeys";
+import { isUserEvent, type UserEvent } from "@/types/notifications";
 
 const SILENCE_MS = 30_000; // shuncha vaqt signal bo'lmasa zaxira polling yoqiladi
 const POLL_MS = 15_000; // zaxira polling oralig'i
@@ -24,7 +25,7 @@ export type LiveState = {
 // kanalga obuna bo'lishidan himoya qiladi; yopish kechiktiriladi.
 // ---------------------------------------------------------------------------
 
-type Listener = (event: string) => void;
+type Listener = (event: string, payload?: unknown) => void;
 type StatusListener = (connected: boolean) => void;
 
 type Entry = {
@@ -66,9 +67,9 @@ async function openChannel(entry: Entry) {
   });
   entry.channel = channel;
 
-  channel
+    channel
     .on("broadcast", { event: "*" }, (msg) => {
-      entry.listeners.forEach((l) => l(msg.event));
+      entry.listeners.forEach((l) => l(msg.event, msg.payload));
     })
     .subscribe((status) => {
       if (entry.channel !== channel) return; // eski kanalning kechikkan holati
@@ -131,6 +132,24 @@ function subscribeTopic(
       }, CLOSE_DELAY_MS);
     }
   };
+}
+
+/**
+ * Shaxsiy hodisalarni (payload bilan) tinglaydi: yopiq `user:<id>` kanali.
+ * Kanal reyestri umumiy, shuning uchun `useUserEvents` bilan bir kanalni baham ko'radi.
+ */
+export function subscribeUserEvents(
+  userId: string,
+  onEvent: (event: UserEvent) => void,
+): () => void {
+  return subscribeTopic(
+    `user:${userId}`,
+    true,
+    (_event, payload) => {
+      if (isUserEvent(payload)) onEvent(payload);
+    },
+    () => {},
+  );
 }
 
 /** Uzilgan kanallarni qayta ulaydi (ilova/tab oldinga qaytganda). */

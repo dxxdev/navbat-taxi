@@ -115,6 +115,20 @@ export const strings = {
     chooseAnother: "Boshqa mashina tanlash",
     ok: "Yopish",
   },
+  // 17-qism: ilova ichidagi xabarlar
+  notifications: {
+    passengerFallback: "Yo'lovchi",
+    bookingNew: (name: string, seats: number) =>
+      `Yangi band: ${name}, ${seats} o'rin`,
+    bookingCancelledByPassenger: "Band bekor qilindi",
+    bookingCancelledDriverGone: "Mashina chiqib ketdi, bandingiz bekor bo'ldi",
+    bookingCancelledOther: "Bandingiz bekor qilindi",
+    bookingExpired: "Band muddati tugadi, o'rindiq bo'shatildi",
+    bookingExpiredDriver: (seats: number) =>
+      `Yo'lovchi kelmadi, ${seats} o'rin bo'shadi`,
+    bookingSeated: "Yo'lga xayrli bo'lsin!",
+    close: "Yopish uchun bosing",
+  },
   live: {
     on: "Jonli",
     off: "Zaxira rejim",

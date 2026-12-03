@@ -6,6 +6,13 @@
   // working directory name when running `supabase init`.
   "project_id": "navbat-taxi",
 
+  "functions": {
+    "notify": {
+      // Chaqiruvchi pg_net: JWT yo'q, himoya x-webhook-secret orqali
+      "verify_jwt": false,
+    },
+  },
+
   "api": {
     "enabled": true,
     // Port to use for the API URL.

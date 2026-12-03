@@ -25,6 +25,7 @@ import { useProfile } from "@/data/profile";
 import { strings } from "@/l10n/strings";
 import { useMyDriver } from "@/data/driver";
 import { useRealtimeResume } from "@/core/realtime";
+import { NotificationHost } from "@/core/notifications";
 
 // Sessiya va profil tayyor bo'lguncha native splash ko'rinib turadi
 SplashScreen.preventAutoHideAsync();
@@ -157,6 +158,7 @@ function Gate() {
           <Button mode="text" contentStyle={styles.btn} onPress={signOut}>
             {strings.common.signOut}
           </Button>
+          <NotificationHost />
         </View>
       )}
     </View>

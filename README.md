@@ -78,6 +78,7 @@ Barcha amallar PostgreSQL funksiyalari (RPC) orqali bajariladi; jadvallarga to'g
 - [x] Yo'lovchi ekranlari: band qilish va faol band
 - [x] Bandlarni avtomatik bekor qilish (cron, DB)
 - [x] Realtime yangilanishlar (Broadcast + zaxira polling)
+- [x] Bildirishnomalar outbox'i (Edge Function `notify` stub) va ilova ichidagi xabarlar
 - [ ] Testlash (hozircha faqat ma'lumotlar bazasi testlari)
 - [ ] Android build
 - [ ] Web deploy
@@ -167,13 +168,13 @@ Sinov raqamlari `supabase/config.jsonc` dagi `auth.sms.test_otp` bo'limida belgi
 
 ## Marshrutlar va kirish himoyasi
 
-| Yo'l | Kimga ochiq |
-|---|---|
-| `/passenger` | hamma (kirmasdan ham) |
-| `/passenger/queue/[routeId]` | hamma (kirmasdan ham) |
+| Yo'l                                    | Kimga ochiq            |
+| --------------------------------------- | ---------------------- |
+| `/passenger`                            | hamma (kirmasdan ham)  |
+| `/passenger/queue/[routeId]`            | hamma (kirmasdan ham)  |
 | `/passenger/book/[entryId]?routeId=...` | faqat kirgan yo'lovchi |
-| `/passenger/booking` | faqat kirgan yo'lovchi |
-| `/driver/*` | faqat haydovchi |
+| `/passenger/booking`                    | faqat kirgan yo'lovchi |
+| `/driver/*`                             | faqat haydovchi        |
 
 - Kirmagan foydalanuvchi "Band qilish"ni bossa, `/login?redirectTo=...` ga o'tadi va kirgach (kerak bo'lsa rol tanlagach) o'sha ekranga qaytariladi.
 - `redirectTo` faqat `/passenger...` yo'llarini qabul qiladi (open redirect'dan himoya, `src/core/redirect.ts`).
@@ -201,11 +202,11 @@ Sinov raqamlari `supabase/config.jsonc` dagi `auth.sms.test_otp` bo'limida belgi
 - Taymer 0 ga yetganda ekran serverdan holatni qayta so'raydi. Faol band realtime hodisalar bilan yangilanadi (zaxira rejimda har 15 soniyada so'raladi).
 - `get_active_booking` `null` qaytarsa, `bookings` jadvalidan (RLS: faqat o'ziniki) eng so'nggi band o'qiladi va natija ko'rsatiladi:
 
-| Holat | Matn |
-|---|---|
-| `expired` (yoki muddati o'tgan, lekin cron hali yopmagan `active`) | Band muddati tugadi, o'rindiq bo'shatildi |
-| `seated` | Yo'lga xayrli bo'lsin! |
-| `cancelled`, sabab `driver_departed` / `driver_left` | Mashina chiqib ketdi, bandingiz bekor bo'ldi (+ "Boshqa mashina tanlash") |
+| Holat                                                              | Matn                                                                      |
+| ------------------------------------------------------------------ | ------------------------------------------------------------------------- |
+| `expired` (yoki muddati o'tgan, lekin cron hali yopmagan `active`) | Band muddati tugadi, o'rindiq bo'shatildi                                 |
+| `seated`                                                           | Yo'lga xayrli bo'lsin!                                                    |
+| `cancelled`, sabab `driver_departed` / `driver_left`               | Mashina chiqib ketdi, bandingiz bekor bo'ldi (+ "Boshqa mashina tanlash") |
 
 Eski natija qayta ko'rsatilmasligi uchun u faqat shu ekranda faol band ko'rilgan bo'lsa yoki band 10 daqiqa ichida yopilgan bo'lsa chiqadi.
 
@@ -217,27 +218,27 @@ navbat-taksi/
     app/        Expo Router marshrutlari
       (auth)/, (onboarding)/, driver/, passenger/ (index, queue/[routeId], book/[entryId], booking)
     src/
-      core/       supabase klienti, auth, guards, redirect, realtime, xatolar, useCountdown, format
+      core/       supabase klienti, auth, guards, redirect, realtime, xatolar, useCountdown, format, notifications
       l10n/       barcha matnlar (strings.ts)
       data/       TanStack Query hook'lari va RPC chaqiruvlari (catalog, driver, driverQueue, passenger, queryKeys)
       features/   ekranlar (driver/, passenger/ ...)
       components/ umumiy komponentlar (ConfirmDialog, InfoDialog, LiveDot, Screen, ScreenContainer, Stepper ...)InfoDialog, Screen, ScreenContainer, Stepper ...)
-      types/      database.ts (generatsiya qilinadi)
-  supabase/   config.jsonc, migrations/, functions/, seed.sql
+      types/      database.ts (generatsiya qilinadi), notifications.ts
+    supabase/   config.jsonc, migrations/, functions/ (notify), seed.sql
     tests/
       database/   pgTAP testlari (01..07)
   docs/       sql-snippets/ (qo'lda ishlatiladigan SQL'lar), test-accounts.md
-  scripts/    dev-up.sh, sync-env.sh, run-web.sh, run-android.sh
+   scripts/    dev-up.sh, sync-env.sh, setup-local-vault.sql, setup-local.md, run-web.sh, run-android.sh
 ```
 
 ## Realtime
 
 Navbat va band o'zgarishlari Supabase Realtime **Broadcast** orqali bir zumda yetkaziladi. Signal faqat "o'zgardi" deydi, ma'lumotni mijoz RPC'dan qayta so'rab oladi (payload'da maxfiy ma'lumot yo'q).
 
-| Kanal | Turi | Hodisa | Kim tinglaydi |
-|---|---|---|---|
-| `route:<route_id>` | ochiq | `queue_changed` | hamma (anon ham) |
-| `user:<user_id>` | yopiq | `notifications.type` (`booking.new`, `booking.seated`, ...) | faqat shu foydalanuvchi |
+| Kanal              | Turi  | Hodisa                                                      | Kim tinglaydi           |
+| ------------------ | ----- | ----------------------------------------------------------- | ----------------------- |
+| `route:<route_id>` | ochiq | `queue_changed`                                             | hamma (anon ham)        |
+| `user:<user_id>`   | yopiq | `notifications.type` (`booking.new`, `booking.seated`, ...) | faqat shu foydalanuvchi |
 
 - DB trigger'lari (migratsiya `realtime_broadcast`):
   - `private.broadcast_queue_changed()`: `queue_entries` (INSERT; `status`, `seats_total`, `seats_occupied`, `fare` o'zgarsa) va `bookings` (INSERT; `status` yoki `seats` o'zgarsa) dan keyin `realtime.send(...)`. Payload: `{route_id, changed_at}`.
@@ -254,14 +255,33 @@ Navbat va band o'zgarishlari Supabase Realtime **Broadcast** orqali bir zumda ye
 - `LiveDot` komponenti: yashil nuqta = realtime ulangan, kulrang = zaxira rejim. Navbat ro'yxati, haydovchi navbati va faol band ekranlarida ko'rinadi.
 - Ochiq `route:*` kanallari anon uchun ishlashi uchun Realtime'da "Allow public access" yoqilgan bo'lishi kerak (lokalda default yoqilgan, hosted'da Dashboard → Realtime → Settings).
 
+## Bildirishnomalar (outbox)
+
+Har bir hodisa (`booking.new`, `booking.cancelled`, `booking.expired`, `booking.expired_driver`, `booking.seated`) `notifications` jadvaliga yoziladi. Jadval "outbox" vazifasini bajaradi: yetkazish alohida jarayon.
+
+```text
+notifications INSERT
+  -> trigger private.dispatch_notification()
+  -> pg_net (net.http_post) + Vault sirlari
+  -> Edge Function `notify` (x-webhook-secret tekshiriladi)
+  -> status = 'sent', sent_at = now(), attempts += 1   (xatoda 'failed')
+```
+
+- Edge Function `supabase/functions/notify/index.ts`: yozuvni `attempts` bo'yicha "egallaydi" (trigger va cron bir vaqtda chaqirsa ham xabar bir marta yuboriladi), hozircha faqat `console.log`. Push ulanadigan joy `TODO: push` bilan belgilangan.
+- Sirlar migratsiyada yo'q. `notify_url` va `notify_webhook_secret` Vault'da saqlanadi; topilmasa trigger jim o'tadi va xabar `pending` qoladi.
+- `pg_cron` vazifasi `retry_notifications` (har daqiqa): `pending`, 1 daqiqadan eski, `attempts < 5` yozuvlarni qayta yuboradi. `failed` yozuvlar qayta yuborilmaydi.
+- Lokal sozlash: `scripts/setup-local.md` (sir yaratish, Vault, `npx supabase functions serve notify --env-file supabase/functions/.env --no-verify-jwt`). `npx supabase db reset` Vault'ni tozalaydi, sirlarni qayta kiriting.
+- Ilovada: `src/core/notifications.tsx` dagi `NotificationHost` yopiq `user:<id>` kanalidan hodisani oladi va ekran tepasida o'zbekcha matn bilan bittadan ko'rsatadi. Matnlar `strings.ts` (`notifications`), turlar `src/types/notifications.ts` da.
+- Ilova yopiq paytda kelgan xabarlar ko'rsatilmaydi (ro'yxat va push keyingi qismlarda).
+
 ## Yo'lovchi RPC'lari
 
-| Funksiya | Kim chaqiradi | Vazifasi |
-|---|---|---|
-| `get_route_queue(route_id)` | anon + authenticated | Yo'nalish bo'yicha faol navbat: o'rin, mashina, haydovchi, o'rindiqlar (jami / o'tirgan / band / bo'sh), narx, holat (`waiting` / `boarding` / `full`). Haydovchi telefoni faqat kirganlarga. |
-| `book_seat(entry_id, seats, wait_minutes, idempotency_key)` | yo'lovchi | O'rindiq band qiladi. Takror so'rov (bir xil `idempotency_key`) avvalgi natijani qaytaradi. |
-| `get_active_booking()` | yo'lovchi | Faol va muddati o'tmagan band yoki `null`. |
-| `cancel_booking(booking_id)` | yo'lovchi | O'z faol bandini bekor qiladi; haydovchiga xabar yuboriladi. |
+| Funksiya                                                    | Kim chaqiradi        | Vazifasi                                                                                                                                                                                      |
+| ----------------------------------------------------------- | -------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `get_route_queue(route_id)`                                 | anon + authenticated | Yo'nalish bo'yicha faol navbat: o'rin, mashina, haydovchi, o'rindiqlar (jami / o'tirgan / band / bo'sh), narx, holat (`waiting` / `boarding` / `full`). Haydovchi telefoni faqat kirganlarga. |
+| `book_seat(entry_id, seats, wait_minutes, idempotency_key)` | yo'lovchi            | O'rindiq band qiladi. Takror so'rov (bir xil `idempotency_key`) avvalgi natijani qaytaradi.                                                                                                   |
+| `get_active_booking()`                                      | yo'lovchi            | Faol va muddati o'tmagan band yoki `null`.                                                                                                                                                    |
+| `cancel_booking(booking_id)`                                | yo'lovchi            | O'z faol bandini bekor qiladi; haydovchiga xabar yuboriladi.                                                                                                                                  |
 
 Bo'sh o'rindiq = jami − o'tirgan − (faol va muddati o'tmagan bandlar). Muddati o'tgan band cron kechiksa ham hisobga olinmaydi.
 
@@ -350,6 +370,7 @@ Haydovchini admin tasdiqlashi o'rniga `settings` dagi `driver.auto_approve = tru
 - Yangi komponent `src/components/InfoDialog.tsx` (bitta tugmali xabar oynasi).
 - `[routeId].tsx` dagi "Band qilish" endi `?routeId=...` ni ham uzatadi.
 - Ma'lum cheklov: cron hali yo'q, shuning uchun muddati o'tgan band bazada `active` bo'lib qoladi (mijoz uni "muddati tugadi" deb hisoblaydi). Cron va realtime keyingi qismlarda.
+
 ### 15-qism: bandning avtomatik bekor qilinishi (DB)
 
 - Migratsiya `expire_bookings`: `pg_cron` kengaytmasi (`pg_catalog` sxemasiga) va `private.expire_bookings() returns int`.
@@ -373,3 +394,12 @@ Haydovchini admin tasdiqlashi o'rniga `settings` dagi `driver.auto_approve = tru
 - `app/_layout.tsx`: `RealtimeResume` (AppState / `visibilitychange` va `focus` da qayta ulanish va yangilash).
 - `public` sxema o'zgarmagani uchun `npm run gen:types` kerak emas.
 - Ma'lum cheklovlar: ko'p qatorli o'zgarishda (`expire_bookings`, `driver_depart`) har qator uchun alohida signal ketadi (mijozda birlashtiriladi); `LiveDot` faqat kanal holatiga qaraydi; push-xabarlar hali yo'q, `notifications` faqat realtime orqali yetkaziladi.
+
+### 17-qism: bildirishnomalar outbox'i va ilova ichidagi xabarlar
+
+- Migratsiya `notify_outbox`: `pg_net`, `private.send_notification()`, trigger `trg_notifications_dispatch` (INSERT'dan keyin), `private.retry_notifications()` va `pg_cron` vazifasi `retry_notifications` (har daqiqa). Sirlar Vault'dan o'qiladi.
+- Edge Function `notify` (stub): `x-webhook-secret` tekshiruvi, yozuvni egallash, jurnalga yozish, `sent` / `failed`. `config.jsonc` da `functions.notify.verify_jwt = false`.
+- `scripts/setup-local-vault.sql`, `scripts/setup-local.md`, `supabase/functions/.env.example`: lokal sozlash.
+- Ilova: `NotificationHost` (`_layout.tsx` da), `subscribeUserEvents` (`realtime.ts`), `src/types/notifications.ts` (turlar va payload'lar), `strings.notifications`.
+- `public` sxema o'zgarmadi (faqat ustun izohlari), `npm run gen:types` kerak emas.
+- Ma'lum cheklovlar: `failed` yozuvlar qayta yuborilmaydi; ilova yopiq bo'lsa xabar ko'rinmaydi; push hali yo'q. Lokal Docker'da `host.docker.internal` ishlamasa, `notify_url` ga LAN IP yoziladi.
