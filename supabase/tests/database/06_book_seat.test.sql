@@ -1,6 +1,12 @@
 begin;
 select plan(21);
 
+-- Test sozlamalarga bog'liq bo'lmasligi uchun (rollback bilan bekor bo'ladi)
+insert into public.settings (key, value) values
+  ('booking.max_seats',        '4'::jsonb),
+  ('booking.wait_options_min', '[1, 5, 15, 30, 60]'::jsonb)
+on conflict (key) do update set value = excluded.value;
+
 -- ============================================================
 -- Fixture'lar (postgres sifatida; RLS aylanib o'tiladi)
 -- ============================================================
