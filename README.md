@@ -79,7 +79,7 @@ Barcha amallar PostgreSQL funksiyalari (RPC) orqali bajariladi; jadvallarga to'g
 - [x] Bandlarni avtomatik bekor qilish (cron, DB)
 - [x] Realtime yangilanishlar (Broadcast + zaxira polling)
 - [x] Bildirishnomalar outbox'i (Edge Function `notify` stub) va ilova ichidagi xabarlar
-- [ ] Testlash (hozircha faqat ma'lumotlar bazasi testlari)
+- [x] Testlash: pgTAP (11 fayl, 184 test), parallel band qilish sinovi (Deno), ilova testlari (jest-expo)
 - [ ] Android build
 - [ ] Web deploy
 
@@ -155,12 +155,35 @@ npx supabase stop --no-backup
 # Ma'lumotlar bazasi testlari (pgTAP)
 npx supabase test db
 
+# Parallel band qilish sinovi (Deno v2+ kerak, lokal Supabase ishlab turishi shart)
+./scripts/run-load-test.sh
+
+# Ilova testlari (mobile/ ichida)
+npm test
+
+# Hammasi bitta buyruq bilan (toza baza uchun RESET_DB=1 bilan)
+./scripts/test-all.sh
+
 # Tekshiruvlar (mobile/ ichida)
 npx tsc --noEmit
 npx expo lint
 ```
 
 Baza o'zgarishi faqat yangi migratsiya fayli orqali kiritiladi; mavjud migratsiya tahrirlanmaydi.
+
+## Testlash
+
+| Qatlam    | Qayerda                                     | Nimani tekshiradi                                                                                                               |
+| --------- | ------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
+| pgTAP     | `supabase/tests/database/01..10`            | RLS, RPC'lar, to'liq oqim (haydovchi -> band -> "Keldi"), "+1" band joyni egallamasligi, `driver_leave_queue`, RLS regressiyasi |
+| Deno      | `supabase/tests/load/concurrent_booking.ts` | 50 yo'lovchi 1 ta joyga: aynan 1 ta muvaffaqiyat; 10 ta parallel bir xil `idempotency_key`: 1 ta band                           |
+| jest-expo | `mobile/src/**/*.test.ts(x)`                | xato kodlari, narx formati, `useCountdown`, `guards`, `redirect`, `ConfirmDialog`, `FareField`, `SeatStepper`                   |
+
+- Hammasi: `./scripts/test-all.sh` (`RESET_DB=1` bilan avval baza qayta quriladi).
+- Yuk testi faqat lokal Supabase uchun; secret kalit `supabase status` dan olinadi va faqat jarayon env'ida turadi.
+- Yuk testi uchun `supabase/config.jsonc` da `auth.rate_limit.sign_in_sign_ups` oshirilgan (1000). Production konfigiga ko'chirmang.
+- Natijalar va topilgan xatolar: `docs/test-report.md`.
+- Windows: `npm install` ba'zan optional paketlarni o'tkazib yuboradi. `mobile/.npmrc` da `legacy-peer-deps=true` bor; `@unrs/resolver-binding-win32-x64-msvc` ni qo'lda o'rnatish kerak bo'lishi mumkin (`npm install --no-save ...`).
 
 ## Sinov hisoblari
 
@@ -224,11 +247,12 @@ navbat-taksi/
       features/   ekranlar (driver/, passenger/ ...)
       components/ umumiy komponentlar (ConfirmDialog, InfoDialog, LiveDot, Screen, ScreenContainer, Stepper ...)InfoDialog, Screen, ScreenContainer, Stepper ...)
       types/      database.ts (generatsiya qilinadi), notifications.ts
-    supabase/   config.jsonc, migrations/, functions/ (notify), seed.sql
+        supabase/   config.jsonc, migrations/, functions/ (notify), seed.sql
     tests/
-      database/   pgTAP testlari (01..07)
-  docs/       sql-snippets/ (qo'lda ishlatiladigan SQL'lar), test-accounts.md
-   scripts/    dev-up.sh, sync-env.sh, setup-local-vault.sql, setup-local.md, run-web.sh, run-android.sh
+      database/   pgTAP testlari (01..10)
+      load/       concurrent_booking.ts (Deno)
+  docs/       sql-snippets/, test-accounts.md, test-report.md
+   scripts/    dev-up.sh, sync-env.sh, test-all.sh, run-load-test.sh, setup-local-vault.sql, setup-local.md, run-web.sh, run-android.sh
 ```
 
 ## Realtime
@@ -403,3 +427,13 @@ Haydovchini admin tasdiqlashi o'rniga `settings` dagi `driver.auto_approve = tru
 - Ilova: `NotificationHost` (`_layout.tsx` da), `subscribeUserEvents` (`realtime.ts`), `src/types/notifications.ts` (turlar va payload'lar), `strings.notifications`.
 - `public` sxema o'zgarmadi (faqat ustun izohlari), `npm run gen:types` kerak emas.
 - Ma'lum cheklovlar: `failed` yozuvlar qayta yuborilmaydi; ilova yopiq bo'lsa xabar ko'rinmaydi; push hali yo'q. Lokal Docker'da `host.docker.internal` ishlamasa, `notify_url` ga LAN IP yoziladi.
+
+### 18-qism: avtomatik testlar va parallel band qilish sinovi
+
+- Yangi pgTAP testlari: `08_full_flow` (haydovchi -> 2 yo'lovchi -> "Keldi" -> o'rindiq hisobi), `09_seat_guard_and_leave` ("+1" band joyni olmaydi, `driver_leave_queue` bandlarni bekor qiladi), `10_rls_regression` (RLS detektori va ruxsatlar). Jami: 11 fayl, 184 test, hammasi o'tadi.
+- Topilgan va tuzatilgan xato: `book_seat` da bir xil `idempotency_key` bilan parallel chaqiruvlar oxirgi bo'sh joyda `SEATS_UNAVAILABLE` berardi. Migratsiya `book_seat_idempotency_recheck`: qulfdan keyin idempotentlik qayta tekshiriladi.
+- `supabase/tests/load/concurrent_booking.ts` (Deno): 50 yo'lovchi bir vaqtda 1 ta joyga, 10 ta parallel bir xil kalit. `scripts/run-load-test.sh` kalitlarni `supabase status` dan oladi.
+- Ilova testlari (jest-expo + Testing Library): `errors`, `format`, `useCountdown`, `guards`, `redirect`, `ConfirmDialog`, `FareField`, `SeatStepper`. Jest `moduleNameMapper` tuzatildi, `typecheck` va `test` skriptlari qo'shildi, `useCountdown` muddat yo'q holatda `onExpire` ni chaqirmaydigan qilindi, `guards.ts` da `import type`.
+- `scripts/test-all.sh`: pgTAP, Deno, typecheck, lint va jest bitta buyruqda.
+- Expo SDK 58.1 ga yangilandi (`expo install --fix`), `mobile/.npmrc`: `legacy-peer-deps=true`.
+- Ma'lum cheklovlar: Deno yuk testi va jest/lint ba'zi Windows muhitlarida native modul (`unrs-resolver`) sababli hali ishga tushmagan; ilova testlari natijalari `docs/test-report.md` da to'ldirilishi kerak.
