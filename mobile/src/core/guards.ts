@@ -1,7 +1,7 @@
 // Marshrut himoyasi: sessiya va profil holatiga qarab qayerga yo'naltirishni hisoblaydi.
 // Toza funksiya: router'dan mustaqil, oson test qilinadi.
 
-import { MyDriver } from "@/data/driver";
+import type { MyDriver } from "@/data/driver";
 
 export const LOGIN_ROUTE = "/(auth)/login"; // 5-qismdagi kirish ekrani yo'liga moslang
 export const ROLE_ROUTE = "/(onboarding)/role";

@@ -1,7 +1,7 @@
 {
   "expo": {
-    "name": "NavbatTaksi",
-    "slug": "navbat-taksi",
+    "name": "NavbatTaxi",
+    "slug": "navbat-taxi",
     "scheme": "navbattaksi",
     "version": "1.0.0",
     "orientation": "portrait",

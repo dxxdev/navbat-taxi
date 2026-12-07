@@ -8,16 +8,20 @@ export function formatMmSs(ms: number): string {
   return `${String(mm).padStart(2, "0")}:${String(ss).padStart(2, "0")}`;
 }
 
+function hasTarget(expiresAt: string | null | undefined): boolean {
+  return !!expiresAt && !Number.isNaN(Date.parse(expiresAt));
+}
+
 function leftMs(expiresAt: string | null | undefined): number {
-  if (!expiresAt) return 0;
-  const target = Date.parse(expiresAt);
-  if (Number.isNaN(target)) return 0;
-  return Math.max(0, target - Date.now());
+  if (!hasTarget(expiresAt)) return 0;
+  return Math.max(0, Date.parse(expiresAt as string) - Date.now());
 }
 
 /**
  * expires_at (UTC ISO) asosida har soniyada yangilanadigan teskari taymer.
  * Vaqt tugaganda onExpire bir marta chaqiriladi (masalan, ro'yxatni yangilash uchun).
+ * Muddat berilmagan (null/noto'g'ri) bo'lsa, taymer "tugagan" hisoblanmaydi va
+ * onExpire chaqirilmaydi.
  */
 export function useCountdown(
   expiresAt: string | null | undefined,
@@ -35,7 +39,7 @@ export function useCountdown(
     const tick = () => {
       const left = leftMs(expiresAt);
       setRemainingMs(left);
-      if (left === 0 && !fired) {
+      if (left === 0 && !fired && hasTarget(expiresAt)) {
         fired = true;
         onExpireRef.current?.();
       }
@@ -48,6 +52,6 @@ export function useCountdown(
   return {
     remainingMs,
     label: formatMmSs(remainingMs),
-    expired: remainingMs === 0,
+    expired: hasTarget(expiresAt) && remainingMs === 0,
   };
 }
