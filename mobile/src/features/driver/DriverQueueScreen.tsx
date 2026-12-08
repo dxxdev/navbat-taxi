@@ -16,7 +16,6 @@ import {
   Text,
   useTheme,
 } from "react-native-paper";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { ConfirmDialog } from "@/components/ConfirmDialog";
 import { getErrorMessage } from "@/core/errors";
@@ -35,6 +34,7 @@ import { LiveDot } from "@/components/LiveDot";
 import { useSession } from "@/core/auth";
 import { useRouteQueueRealtime, useUserEvents } from "@/core/realtime";
 import { queryKeys } from "@/data/queryKeys";
+import { formatPhoneDisplay, toTelUrl } from "@/core/phone";
 
 const s = strings.driverQueue;
 const BTN_HEIGHT = 56; // >= 52
@@ -94,7 +94,9 @@ function BookingRow({
     <View style={styles.bookingRow}>
       <View style={styles.bookingInfo}>
         <Text variant="titleMedium">{booking.passenger_name ?? "—"}</Text>
-        <Text variant="bodyMedium">{booking.passenger_phone ?? "—"}</Text>
+        <Text variant="bodyMedium">
+          {formatPhoneDisplay(booking.passenger_phone)}
+        </Text>
         <Text variant="bodyMedium">{`${s.seatsCount}: ${booking.seats}`}</Text>
         <Text
           variant="titleLarge"
@@ -128,7 +130,6 @@ function BookingRow({
 
 export default function DriverQueueScreen() {
   const router = useRouter();
-  const insets = useSafeAreaInsets();
   const queue = useDriverQueue();
   const changeSeats = useChangeSeats();
   const markArrived = useMarkArrived();
@@ -177,7 +178,7 @@ export default function DriverQueueScreen() {
     if (!phone) return;
     try {
       // Web'da canOpenURL ishonchsiz, shuning uchun to'g'ridan-to'g'ri ochamiz
-      await Linking.openURL(`tel:${phone}`);
+      await Linking.openURL(toTelUrl(phone));
     } catch {
       setSnack(`${s.callFailed} ${phone}`);
     }

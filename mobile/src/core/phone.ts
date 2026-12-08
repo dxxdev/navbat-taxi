@@ -19,3 +19,17 @@ export function isCompletePhone(digits: string): boolean {
 export function toE164(digits: string): string {
   return `+998${digits}`;
 }
+
+/** "998911000003" yoki "+998911000003" -> "tel:+998911000003" */
+export function toTelUrl(phone: string): string {
+  const d = phone.replace(/[^\d+]/g, "");
+  return `tel:${d.startsWith("+") ? d : `+${d}`}`;
+}
+
+/** "998911000003" -> "+998 91 100 00 03"; bo'sh bo'lsa "—" */
+export function formatPhoneDisplay(phone: string | null | undefined): string {
+  if (!phone) return "—";
+  const d = phone.replace(/\D/g, "");
+  if (d.length === 12 && d.startsWith("998")) return `+998 ${formatUzPhone(d.slice(3))}`;
+  return phone;
+}

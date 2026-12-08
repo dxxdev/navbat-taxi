@@ -2,15 +2,18 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 import { createClient } from "@supabase/supabase-js";
 import { AppState, Platform } from "react-native";
 
+import { config } from "@/core/config";
 import type { Database } from "@/types/database";
 
-const url = process.env.EXPO_PUBLIC_SUPABASE_URL;
-const publishableKey = process.env.EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
+const url = config.supabaseUrl;
+const publishableKey = config.supabasePublishableKey;
 
-if (!url || !publishableKey) {
-  throw new Error(
-    "EXPO_PUBLIC_SUPABASE_URL va EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY .env.local da bo'lishi kerak",
-  );
+if (!publishableKey) {
+  throw new Error("EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY .env.local da bo'lishi kerak");
+}
+// Release build jimgina lokal manzilga ulanib qolmasligi uchun
+if (!__DEV__ && !config.hasExplicitUrl) {
+  throw new Error("Release build uchun EXPO_PUBLIC_SUPABASE_URL majburiy");
 }
 
 // Web'da server tomonida render (SSR) paytida window yo'q — saqlash o'chiriladi

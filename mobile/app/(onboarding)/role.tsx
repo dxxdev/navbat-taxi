@@ -1,6 +1,6 @@
 import { Ionicons } from "@expo/vector-icons";
 import { useState } from "react";
-import { Pressable, ScrollView, StyleSheet, View } from "react-native";
+import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, View } from "react-native";
 import {
   Button,
   Dialog,
@@ -44,12 +44,15 @@ function RoleCard({ icon, title, hint, selected, onPress }: RoleCardProps) {
         size={40}
         color={selected ? theme.colors.primary : theme.colors.onSurfaceVariant}
       />
-      <View style={styles.cardText}>
+      <KeyboardAvoidingView
+      style={[styles.root, { backgroundColor: theme.colors.background }]}
+      behavior={Platform.OS === "web" ? undefined : "padding"}
+    >
         <Text variant="titleMedium">{title}</Text>
         <Text variant="bodyMedium" style={{ color: theme.colors.onSurfaceVariant }}>
           {hint}
         </Text>
-      </View>
+      </KeyboardAvoidingView>
     </Pressable>
   );
 }

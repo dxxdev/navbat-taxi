@@ -6,9 +6,15 @@ const defaultUrl =
 
 // Eslatma: EXPO_PUBLIC_* qiymatlari faqat to'g'ridan-to'g'ri
 // process.env.NOM ko'rinishida yozilsa bundle'ga joylanadi.
+const envUrl = process.env.EXPO_PUBLIC_SUPABASE_URL;
+
 export const config = {
-  supabaseUrl: process.env.EXPO_PUBLIC_SUPABASE_URL || defaultUrl,
+  supabaseUrl: envUrl || defaultUrl,
   supabasePublishableKey: process.env.EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY ?? "",
+  /** URL aniq berilganmi (release build'da majburiy) */
+  hasExplicitUrl: !!envUrl,
+  /** 1 va 5 daqiqalik kutish variantlari: dev yoki staging demo (EXPO_PUBLIC_SHOW_TEST_WAITS=1) */
+  showTestWaits: __DEV__ || process.env.EXPO_PUBLIC_SHOW_TEST_WAITS === "1",
 };
 
 export const isSupabaseKeyMissing = config.supabasePublishableKey === "";

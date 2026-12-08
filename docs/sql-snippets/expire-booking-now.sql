@@ -10,5 +10,5 @@ set expires_at = now() - interval '1 minute'
 from public.profiles p
 where p.id = b.passenger_id
   and b.status = 'active'
-  and right(p.phone, 9) = '900000003'   -- <-- shu yerni almashtiring
+  and right(p.phone, 9) = '911000003'   -- <-- demo yo'lovchisi 1
 returning b.id, b.status, b.expires_at;

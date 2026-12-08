@@ -6,3 +6,6 @@
 .env.keys
 .env.local
 .env.*.local
+
+# Studio SQL Editor snippetlari (ichida sir bo'lishi mumkin)
+supabase/snippets/*

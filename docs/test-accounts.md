@@ -1,41 +1,24 @@
 # Test hisoblari
 
-Sinov raqamlari `supabase/config.toml` dagi `[auth.sms.test_otp]` bo'limida
-belgilangan. Haqiqiy SMS yuborilmaydi, tasdiqlash kodi hammasi uchun: **123456**.
+Sinov raqamlari `supabase/config.jsonc` dagi `auth.sms.test_otp` bo'limida. Haqiqiy SMS yuborilmaydi, kod hammasi uchun: **123456**. O'zgartirgach Supabase'ni qayta ishga tushiring (`npx supabase stop` → `./scripts/dev-up.sh`).
 
-| № | Raqam          | Vazifasi             | Ro'yxatdan o'tishda rol |
-|---|----------------|----------------------|-------------------------|
-| 1 | 998900000001   | Haydovchi            | Haydovchi               |
-| 2 | 998900000002   | Haydovchi            | Haydovchi               |
-| 3 | 998900000003   | Yo'lovchi            | Yo'lovchi               |
-| 4 | 998900000004   | Yo'lovchi            | Yo'lovchi               |
-| 5 | 998900000005   | Qo'shimcha yo'lovchi | Yo'lovchi               |
-| 6 | 998900000006   | Qo'shimcha yo'lovchi | Yo'lovchi               |
+| Raqam (ilovada) | To'liq | Demo vazifasi |
+|---|---|---|
+| `90 123 45 67` | 998901234567 | umumiy sinov |
+| `12 345 67 89` | 998123456789 | umumiy sinov |
+| `91 100 00 01` | 998911000001 | H1: haydovchi 1 |
+| `91 100 00 02` | 998911000002 | H2: haydovchi 2 |
+| `91 100 00 03` | 998911000003 | Y1: yo'lovchi 1 |
+| `91 100 00 04` | 998911000004 | Y2: yo'lovchi 2 |
 
-> Bir hisob = bitta rol. Rol ro'yxatdan o'tishda tanlanadi va keyin
-> o'zgartirilmaydi. Rolni noto'g'ri tanlasangiz, `supabase db reset` qiling
-> (barcha foydalanuvchilar o'chadi, seed qayta yuklanadi).
+> Bir hisob = bitta rol. Rolni noto'g'ri tanlasangiz: `npx supabase db reset`.
+> pgTAP testlari `99890...` raqamlarini ishlatadi, demo raqamlari ular bilan to'qnashmaydi.
 
-## Qanday kirish
+Demo: `docs/demo-script.md`.
 
-1. `supabase start`, so'ng `cd mobile && npx expo start` (Android yoki `w` — web).
-2. Telefon raqam maydoniga yuqoridagi raqamni kiriting
-   (ilova formati +998 bilan bo'lsa: `+998900000001`).
-3. SMS kodi so'ralganda `123456` kiriting.
-4. Birinchi kirishda ism va rolni tanlang. Haydovchi uchun `driver.auto_approve = true`
-   bo'lgani uchun holat darhol `approved` bo'ladi.
-
-Bir vaqtda ikkita rolni sinash uchun: biri Android'da, biri web'da, yoki web'da
-ikkinchi brauzer profili / inkognito oynadan foydalaning (sessiya bitta bo'lgani uchun).
-
-## Ro'yxatdan o'tgach Studio'da tekshirish
+## Qo'lda tekshirish
 
 Studio: http://127.0.0.1:54323
-
-1. **Authentication → Users**: raqam ro'yxatda paydo bo'lganini ko'ring.
-2. **Table Editor → profiles**: `phone`, `full_name`, `role` ('passenger' / 'driver') to'g'ri ekanini tekshiring.
-3. **Table Editor → drivers** (faqat haydovchi): `status = 'approved'` bo'lishi kerak.
-4. Yoki **SQL Editor**'da:
 
 ```sql
 select p.phone, p.full_name, p.role, d.status as driver_status
@@ -44,36 +27,18 @@ left join public.drivers d on d.user_id = p.id
 order by p.created_at;
 ```
 
-Agar `driver.auto_approve = false` bo'lsa, haydovchini
-`docs/sql-snippets/approve_driver.sql` bilan qo'lda tasdiqlang.
+## Foydali SQL'lar (`docs/sql-snippets/`)
 
-## Foydali SQL'lar
+- `approve-driver.sql`: haydovchini tasdiqlash (`driver.auto_approve = false` bo'lganda)
+- `insert-booking.sql`: qo'lda band yaratish
+- `expire-booking-now.sql`: band muddatini o'tmishga surish (hozir demo Y1 raqami uchun)
+- `cron_status.sql`: `pg_cron` holati
 
-- `docs/sql-snippets/approve_driver.sql` — haydovchini tasdiqlash
-- `docs/sql-snippets/insert_booking.sql` — qo'lda band yaratish
-- `docs/sql-snippets/expire_booking_now.sql` — band muddatini o'tmishga surish
-
-## Haydovchi tasdiqlash rejimi (driver.auto_approve)
-
-Prototipda admin paneli yo'q, tasdiqlash `settings` kaliti orqali boshqariladi.
-
-**Avtomatik tasdiqni o'chirish** (yangi haydovchilar `pending` bo'ladi):
+## Tasdiqlash rejimi (driver.auto_approve)
 
 ```sql
-update public.settings set value = 'false'::jsonb, updated_at = now()
- where key = 'driver.auto_approve';
+update public.settings set value = 'false'::jsonb where key = 'driver.auto_approve'; -- o'chirish
+update public.settings set value = 'true'::jsonb  where key = 'driver.auto_approve'; -- yoqish
 ```
 
-**Yoqish** (yangi haydovchilar darhol `approved`):
-
-```sql
-update public.settings set value = 'true'::jsonb, updated_at = now()
- where key = 'driver.auto_approve';
-```
-
-Eslatma: kalit faqat YANGI ro'yxatdan o'tishlarga ta'sir qiladi. Allaqachon `pending`
-bo'lganlarni `docs/sql-snippets/approve_driver.sql` orqali tasdiqlang; ilovada status
-ekranidagi "Yangilash" tugmasi holatni qayta o'qiydi.
-
-Tekshirish ketma-ketligi: auto_approve=false -> haydovchi sifatida ro'yxatdan o'ting ->
-"Tasdiq kutilmoqda" ekrani -> approve_driver.sql -> "Yangilash" -> /driver ochiladi.
+Kalit faqat YANGI ro'yxatdan o'tishlarga ta'sir qiladi.

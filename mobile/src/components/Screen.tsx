@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { ScrollView, StyleSheet, View } from "react-native";
+import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, View } from "react-native";
 import { useTheme } from "react-native-paper";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
@@ -9,7 +9,10 @@ export function Screen({ children }: { children: ReactNode }) {
   const theme = useTheme();
 
   return (
-    <View style={[styles.root, { backgroundColor: theme.colors.background }]}>
+    <KeyboardAvoidingView
+      style={[styles.root, { backgroundColor: theme.colors.background }]}
+      behavior={Platform.OS === "web" ? undefined : "padding"}
+    >
       <ScrollView
         keyboardShouldPersistTaps="handled"
         contentContainerStyle={[
@@ -19,7 +22,7 @@ export function Screen({ children }: { children: ReactNode }) {
       >
         <View style={styles.inner}>{children}</View>
       </ScrollView>
-    </View>
+    </KeyboardAvoidingView>
   );
 }
 

@@ -1,5 +1,12 @@
 import { useState } from "react";
-import { Pressable, ScrollView, StyleSheet, View } from "react-native";
+import {
+  KeyboardAvoidingView,
+  Platform,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  View,
+} from "react-native";
 import {
   ActivityIndicator,
   Button,
@@ -108,130 +115,138 @@ export function PublishScreen() {
 
   return (
     <>
-      <ScrollView contentContainerStyle={styles.content}>
-        <Text variant="headlineSmall">{strings.driver.publishTitle}</Text>
-
-        {/* Yo'nalish */}
-        <View style={styles.section}>
-          <Text variant="titleMedium">{strings.driver.route}</Text>
-          {city && station ? (
-            <Text
-              variant="bodySmall"
-              style={{ color: theme.colors.onSurfaceVariant }}
-            >
-              {city.name_uz} · {station.name}
-            </Text>
-          ) : null}
-          {routes.data && routes.data.length > 0 ? (
-            routes.data.map((r) => {
-              const selected = r.id === routeId;
-              return (
-                <Pressable
-                  key={String(r.id)}
-                  accessibilityRole="radio"
-                  accessibilityState={{ selected }}
-                  onPress={() => selectRoute(r)}
-                >
-                  <Surface
-                    elevation={0}
-                    style={[
-                      styles.card,
-                      {
-                        borderColor: selected
-                          ? theme.colors.primary
-                          : theme.colors.outlineVariant,
-                        backgroundColor: selected
-                          ? theme.colors.primaryContainer
-                          : theme.colors.surface,
-                      },
-                    ]}
-                  >
-                    <RadioButton.Android
-                      value={String(r.id)}
-                      status={selected ? "checked" : "unchecked"}
-                      onPress={() => selectRoute(r)}
-                    />
-                    <View style={styles.cardText}>
-                      <Text variant="titleMedium">
-                        {city?.name_uz} → {r.destination_name}
-                      </Text>
-                      <Text variant="bodyMedium">
-                        {formatSom(r.fare_min)} – {formatSom(r.fare_max)}
-                      </Text>
-                    </View>
-                  </Surface>
-                </Pressable>
-              );
-            })
-          ) : (
-            <Text>{strings.driver.noRoutes}</Text>
-          )}
-        </View>
-
-        {/* Mashina */}
-        <View style={styles.section}>
-          <Text variant="titleMedium">{strings.driver.vehicle}</Text>
-          {vehicles.length === 0 ? (
-            <Text>{strings.driver.noVehicle}</Text>
-          ) : vehicles.length === 1 ? (
-            <Text variant="bodyLarge">
-              {vehicles[0].model} · {vehicles[0].color} ·{" "}
-              {vehicles[0].plate_number}
-            </Text>
-          ) : (
-            vehicles.map((v) => (
-              <Button
-                key={String(v.id)}
-                mode={vehicle?.id === v.id ? "contained" : "outlined"}
-                contentStyle={styles.btnContent}
-                onPress={() => {
-                  setVehicleId(v.id);
-                  setSeatsState(null);
-                }}
-              >
-                {v.model} · {v.plate_number}
-              </Button>
-            ))
-          )}
-        </View>
-
-        {/* Jami bo'sh o'rindiq */}
-        {vehicle ? (
-          <View style={styles.section}>
-            <Text variant="titleMedium">{strings.driver.seats}</Text>
-            <SeatStepper
-              value={seats}
-              min={1}
-              max={vehicle.seats_total}
-              onChange={setSeatsState}
-            />
-          </View>
-        ) : null}
-
-        {/* Narx */}
-        {route ? (
-          <View style={styles.section}>
-            <Text variant="titleMedium">{strings.driver.fare}</Text>
-            <FareField
-              text={fareText}
-              onChangeText={setFareText}
-              min={route.fare_min}
-              max={route.fare_max}
-              error={fareError}
-            />
-          </View>
-        ) : null}
-
-        <Button
-          mode="contained"
-          disabled={!canSubmit}
-          loading={join.isPending}
-          onPress={submit}
-          contentStyle={styles.btnContent}
+      <KeyboardAvoidingView
+        style={styles.flex}
+        behavior={Platform.OS === "web" ? undefined : "padding"}
+      >
+        <ScrollView
+          contentContainerStyle={styles.content}
+          keyboardShouldPersistTaps="handled"
         >
-          {strings.driver.join}
-        </Button>
-      </ScrollView>
+          <Text variant="headlineSmall">{strings.driver.publishTitle}</Text>
+
+          {/* Yo'nalish */}
+          <View style={styles.section}>
+            <Text variant="titleMedium">{strings.driver.route}</Text>
+            {city && station ? (
+              <Text
+                variant="bodySmall"
+                style={{ color: theme.colors.onSurfaceVariant }}
+              >
+                {city.name_uz} · {station.name}
+              </Text>
+            ) : null}
+            {routes.data && routes.data.length > 0 ? (
+              routes.data.map((r) => {
+                const selected = r.id === routeId;
+                return (
+                  <Pressable
+                    key={String(r.id)}
+                    accessibilityRole="radio"
+                    accessibilityState={{ selected }}
+                    onPress={() => selectRoute(r)}
+                  >
+                    <Surface
+                      elevation={0}
+                      style={[
+                        styles.card,
+                        {
+                          borderColor: selected
+                            ? theme.colors.primary
+                            : theme.colors.outlineVariant,
+                          backgroundColor: selected
+                            ? theme.colors.primaryContainer
+                            : theme.colors.surface,
+                        },
+                      ]}
+                    >
+                      <RadioButton.Android
+                        value={String(r.id)}
+                        status={selected ? "checked" : "unchecked"}
+                        onPress={() => selectRoute(r)}
+                      />
+                      <View style={styles.cardText}>
+                        <Text variant="titleMedium">
+                          {city?.name_uz} → {r.destination_name}
+                        </Text>
+                        <Text variant="bodyMedium">
+                          {formatSom(r.fare_min)} – {formatSom(r.fare_max)}
+                        </Text>
+                      </View>
+                    </Surface>
+                  </Pressable>
+                );
+              })
+            ) : (
+              <Text>{strings.driver.noRoutes}</Text>
+            )}
+          </View>
+
+          {/* Mashina */}
+          <View style={styles.section}>
+            <Text variant="titleMedium">{strings.driver.vehicle}</Text>
+            {vehicles.length === 0 ? (
+              <Text>{strings.driver.noVehicle}</Text>
+            ) : vehicles.length === 1 ? (
+              <Text variant="bodyLarge">
+                {vehicles[0].model} · {vehicles[0].color} ·{" "}
+                {vehicles[0].plate_number}
+              </Text>
+            ) : (
+              vehicles.map((v) => (
+                <Button
+                  key={String(v.id)}
+                  mode={vehicle?.id === v.id ? "contained" : "outlined"}
+                  contentStyle={styles.btnContent}
+                  onPress={() => {
+                    setVehicleId(v.id);
+                    setSeatsState(null);
+                  }}
+                >
+                  {v.model} · {v.plate_number}
+                </Button>
+              ))
+            )}
+          </View>
+
+          {/* Jami bo'sh o'rindiq */}
+          {vehicle ? (
+            <View style={styles.section}>
+              <Text variant="titleMedium">{strings.driver.seats}</Text>
+              <SeatStepper
+                value={seats}
+                min={1}
+                max={vehicle.seats_total}
+                onChange={setSeatsState}
+              />
+            </View>
+          ) : null}
+
+          {/* Narx */}
+          {route ? (
+            <View style={styles.section}>
+              <Text variant="titleMedium">{strings.driver.fare}</Text>
+              <FareField
+                text={fareText}
+                onChangeText={setFareText}
+                min={route.fare_min}
+                max={route.fare_max}
+                error={fareError}
+              />
+            </View>
+          ) : null}
+
+          <Button
+            mode="contained"
+            disabled={!canSubmit}
+            loading={join.isPending}
+            onPress={submit}
+            contentStyle={styles.btnContent}
+          >
+            {strings.driver.join}
+          </Button>
+        </ScrollView>
+      </KeyboardAvoidingView>
 
       <Snackbar
         visible={message !== null}
@@ -266,4 +281,7 @@ const styles = StyleSheet.create({
   },
   cardText: { flex: 1 },
   btnContent: { minHeight: 52 },
+  flex: {
+    flex: 1,
+  },
 });

@@ -17,6 +17,7 @@ mobile/expo-env.d.ts
 supabase/.branches/
 supabase/.temp/
 supabase/.env
+supabase/snippets
 
 # Tizim
 .DS_Store

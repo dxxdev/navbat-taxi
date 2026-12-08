@@ -23,6 +23,7 @@ import { strings } from "@/l10n/strings";
 import { QueueCard } from "@/features/passenger/QueueCard";
 import { LiveDot } from "@/components/LiveDot";
 import { useRouteQueueRealtime } from "@/core/realtime";
+import { toTelUrl } from "@/core/phone";
 
 const s = strings.passenger;
 
@@ -76,7 +77,7 @@ export default function RouteQueueScreen() {
   const onCall = async (phone: string) => {
     try {
       // Web'da canOpenURL ishonchsiz, shuning uchun to'g'ridan-to'g'ri ochamiz
-      await Linking.openURL(`tel:${phone}`);
+       await Linking.openURL(toTelUrl(phone));
     } catch {
       setSnack(`${s.callFailed} ${phone}`);
     }

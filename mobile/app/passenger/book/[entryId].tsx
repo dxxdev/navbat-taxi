@@ -29,6 +29,7 @@ import {
 import { queryKeys } from "@/data/queryKeys";
 import { strings } from "@/l10n/strings";
 import { useRouteQueueRealtime } from "@/core/realtime";
+import { config } from "@/core/config";
 
 const s = strings.passenger;
 const TEST_WAITS = [1, 5]; // faqat sinov uchun (__DEV__)
@@ -65,7 +66,7 @@ export default function BookScreen() {
 
   // Variantlar: production'da 1 va 5 daqiqa yashiriladi
   const waitOptions = (settings.data?.waitOptions ?? []).filter(
-    (m) => __DEV__ || !TEST_WAITS.includes(m),
+    (m) => config.showTestWaits || !TEST_WAITS.includes(m),
   );
   const wait = waitState ?? (waitOptions.includes(15) ? 15 : (waitOptions[0] ?? null));
 
@@ -177,7 +178,7 @@ export default function BookScreen() {
                 style={styles.chip}
                 onPress={() => setWaitState(m)}
               >
-                {s.minutes(m) + (__DEV__ && TEST_WAITS.includes(m) ? ` · ${s.testBadge}` : "")}
+                {s.minutes(m) + (config.showTestWaits && TEST_WAITS.includes(m) ? ` · ${s.testBadge}` : "")}
               </Chip>
             ))}
           </View>
