@@ -44,7 +44,7 @@ Bir hisob — bitta rol (ro'yxatdan o'tishda tanlanadi).
 ### Backend (`supabase/`)
 
 - PostgreSQL + PostGIS
-- Supabase Auth (telefon + SMS OTP)
+- Supabase Auth (username + parol; ichki email `username@navbattaxi.uz`)
 - Supabase Realtime
 - Supabase Storage
 - Supabase Edge Functions (Deno)
@@ -72,6 +72,7 @@ Barcha amallar PostgreSQL funksiyalari (RPC) orqali bajariladi; jadvallarga to'g
 - [x] UI komponentlari (Paper, Material 3)
 - [x] Supabase integratsiyasi
 - [x] Autentifikatsiya va rollar
+- [x] Username + parol bilan ro'yxatdan o'tish va kirish (sizib chiqqan parollarni tekshirish bilan)
 - [x] Haydovchi funksiyalari (navbatga yozilish, navbat ekrani)
 - [x] Yo'lovchi RPC'lari (backend): navbatni ko'rish, band qilish, bekor qilish
 - [x] Yo'lovchi ekranlari: yo'nalish tanlash va navbat ro'yxati
@@ -187,7 +188,22 @@ Baza o'zgarishi faqat yangi migratsiya fayli orqali kiritiladi; mavjud migratsiy
 
 ## Sinov hisoblari
 
-Sinov raqamlari `supabase/config.jsonc` dagi `auth.sms.test_otp` bo'limida belgilangan, SMS yuborilmaydi, kod: **123456**. Hozir ro'yxatda: `998901234567` va `998123456789`. Boshqa raqam kerak bo'lsa, shu ro'yxatga qo'shib, Supabase'ni qayta ishga tushiring. Aks holda "SMS yuborib bo'lmadi" xatosi chiqadi. Batafsil: `docs/test-accounts.md`.
+Ro'yxatdan o'tish username + parol orqali, SMS yo'q. Sinov uchun oldindan tayyor hisob shart emas: `/register` da yangi username va parol kiriting (3–20 belgi, `a–z`, `0–9`, `_`; parol kamida 8 belgi).
+
+- Parol sizib chiqqan bo'lmasligi kerak: `12345678`, `password` kabilar rad etiladi. Sinov uchun noyob parol ishlating, masalan `Navbat-Test-7391`.
+- Hisobni qayta boshlash: `npx supabase db reset`.
+- Eslatma: `docs/test-accounts.md` va `docs/demo-script.md` hali eski telefon + OTP oqimiga yozilgan, ular keyingi qismda yangilanadi.
+
+## Autentifikatsiya (username + parol)
+
+Supabase Auth'da "username" tushunchasi yo'q, shuning uchun u ichki email'ga aylantiriladi: `ali_123` -> `ali_123@navbattaxi.uz`. Foydalanuvchi email'ni ko'rmaydi.
+
+- **Username qoidasi:** 3–20 belgi, kichik lotin harflari, raqamlar va `_`. Doim kichik harfda saqlanadi. Qoida ikki joyda bir xil bo'lishi shart: `src/core/username.ts` (`USERNAME_RE`) va migratsiya `username_auth` dagi `ck_profiles_username`.
+- **Saqlash:** `profiles.username` (unikal, foydalanuvchi o'zgartira olmaydi). Trigger `private.handle_new_user()` uni `raw_user_meta_data` dan oladi.
+- **Ro'yxatdan o'tish** (`app/(auth)/register.tsx`): "Parolni tasdiqlang" FAQAT tugma bosilganda parol bilan solishtiriladi (yozish paytida emas). Mos kelmasa so'rov yuborilmaydi. Band username (`user_already_exists`) o'zbekcha xatoga o'giriladi (`USERNAME_TAKEN`).
+- **Kirish** (`app/(auth)/login.tsx`): `signInWithPassword` ichki email bilan.
+- **Sizib chiqqan parollar** (`src/core/pwned.ts`): Have I Been Pwned "Pwned Passwords" API'si, k-anonymity: parolning o'zi emas, faqat SHA-1 ning dastlabki 5 belgisi yuboriladi. Tekshiruv faqat ro'yxatdan o'tishda; xizmat ishlamasa yoki 4 soniyada javob bermasa, ro'yxatdan o'tishga ruxsat beriladi.
+- **Cheklovlar:** parolni tiklash yo'q (email haqiqiy emas); mijoz tekshiruvini API'ga to'g'ridan-to'g'ri murojaat aylanib o'tadi, production'da Supabase "Prevent use of leaked passwords" (Pro reja) ham yoqilsin; hosted Supabase soxta email domenini rad etsa, `USERNAME_DOMAIN` ni almashtiring.
 
 ## Marshrutlar va kirish himoyasi
 
@@ -241,7 +257,7 @@ navbat-taksi/
     app/        Expo Router marshrutlari
       (auth)/, (onboarding)/, driver/, passenger/ (index, queue/[routeId], book/[entryId], booking)
     src/
-      core/       supabase klienti, auth, guards, redirect, realtime, xatolar, useCountdown, format, notifications
+      core/       supabase klienti, auth, guards, redirect, realtime, xatolar, useCountdown, format, notifications, username, pwned
       l10n/       barcha matnlar (strings.ts)
       data/       TanStack Query hook'lari va RPC chaqiruvlari (catalog, driver, driverQueue, passenger, queryKeys)
       features/   ekranlar (driver/, passenger/ ...)
@@ -437,3 +453,13 @@ Haydovchini admin tasdiqlashi o'rniga `settings` dagi `driver.auto_approve = tru
 - `scripts/test-all.sh`: pgTAP, Deno, typecheck, lint va jest bitta buyruqda.
 - Expo SDK 58.1 ga yangilandi (`expo install --fix`), `mobile/.npmrc`: `legacy-peer-deps=true`.
 - Ma'lum cheklovlar: Deno yuk testi va jest/lint ba'zi Windows muhitlarida native modul (`unrs-resolver`) sababli hali ishga tushmagan; ilova testlari natijalari `docs/test-report.md` da to'ldirilishi kerak.
+
+### 19-qism: username + parol bilan ro'yxatdan o'tish va kirish
+
+- Telefon + SMS OTP o'rniga username + parol. Username ichki email'ga aylantiriladi (`username@navbattaxi.uz`), email tasdiqlash talab qilinmaydi.
+- Migratsiya `username_auth`: `profiles.username` (unikal, `^[a-z0-9_]{3,20}$`), `private.handle_new_user()` username'ni metadata'dan oladi.
+- `app/(auth)/register.tsx`: username, parol, "Parolni tasdiqlang"; mosligi faqat "Ro'yxatdan o'tish" bosilganda tekshiriladi. `app/(auth)/login.tsx`: username + parol.
+- `src/core/username.ts` (+ test), `src/core/pwned.ts` (+ test): sizib chiqqan parollarni Have I Been Pwned orqali rad etish (k-anonymity, xato bo'lsa o'tkazib yuboriladi).
+- `strings.ts` va `errors.ts` kengaytirildi: `USERNAME_TAKEN`, `INVALID_CREDENTIALS`, `WEAK_PASSWORD`.
+- `npm run gen:types` kerak (yangi ustun).
+- Ma'lum cheklovlar: `profiles.phone` bo'sh, shuning uchun telefon va "Qo'ng'iroq" tugmalari ko'rinmaydi; parolni tiklash yo'q; `otp.tsx` va eski telefon kodi hali o'chirilmagan; `docs/demo-script.md` va `docs/test-accounts.md` yangilanmagan.

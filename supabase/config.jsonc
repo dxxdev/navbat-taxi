@@ -311,7 +311,7 @@
       // Telefon provayderi yoqilgan
       "enabled": true,
       // Telefon raqamni kod bilan tasdiqlash
-      "enable_confirmations": true,
+      "enable_confirmations": false,
       "template": "Your code is {{ .Code }}",
       "max_frequency": "5s",
 

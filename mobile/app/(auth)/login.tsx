@@ -2,41 +2,44 @@ import { useLocalSearchParams, useRouter } from "expo-router";
 import { useEffect, useState } from "react";
 import { Button, Text, TextInput } from "react-native-paper";
 
-import { DevHint } from "@/components/DevHint";
 import { Screen } from "@/components/Screen";
 import { useSnackbar } from "@/components/SnackbarProvider";
 import { setPendingRedirect } from "@/core/redirect";
-import { digitsFromInput, formatUzPhone, isCompletePhone, toE164 } from "@/core/phone";
 import { supabase } from "@/core/supabase";
+import { normalizeUsername, usernameToEmail } from "@/core/username";
 import { strings } from "@/l10n/strings";
 
 export default function LoginScreen() {
   const router = useRouter();
   const { showError } = useSnackbar();
   const params = useLocalSearchParams<{ redirectTo?: string | string[] }>();
-  const redirectTo = Array.isArray(params.redirectTo) ? params.redirectTo[0] : params.redirectTo;
-  const [digits, setDigits] = useState("");
+  const redirectTo = Array.isArray(params.redirectTo)
+    ? params.redirectTo[0]
+    : params.redirectTo;
+
+  const [username, setUsername] = useState("");
+  const [password, setPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
 
-  // Kirgandan keyin shu yo'lga qaytiladi (sanitizeRedirect ichida tekshiriladi).
-  // Parametr yo'q bo'lsa tegmaymiz: otp'dan "Raqamni o'zgartirish" bilan qaytilganda yo'qolmasin.
+  // Kirgandan keyin shu yo'lga qaytiladi (sanitizeRedirect ichida tekshiriladi)
   useEffect(() => {
     if (redirectTo) setPendingRedirect(redirectTo);
   }, [redirectTo]);
 
-  const canSubmit = isCompletePhone(digits) && !loading;
+  const name = normalizeUsername(username);
+  const canSubmit = name.length > 0 && password.length > 0 && !loading;
 
   async function submit() {
     if (!canSubmit) return;
     setLoading(true);
     try {
-      const { error } = await supabase.auth.signInWithOtp({ phone: toE164(digits) });
-      if (error) {
-        showError(error);
-        return;
-      }
-      // Faqat 9 ta raqam uzatiladi: URL'da "+" belgisi bo'shliqqa aylanib ketadi
-      router.push({ pathname: "/otp", params: { phone: digits } });
+      const { error } = await supabase.auth.signInWithPassword({
+        email: usernameToEmail(name),
+        password,
+      });
+      // Muvaffaqiyatda sessiya onAuthStateChange orqali keladi, yo'naltirishni ildiz guard bajaradi
+      if (error) showError(error);
     } catch (e) {
       showError(e);
     } finally {
@@ -59,16 +62,31 @@ export default function LoginScreen() {
 
       <TextInput
         mode="outlined"
-        label={strings.auth.phoneLabel}
-        left={<TextInput.Affix text={strings.auth.phonePrefix} />}
-        value={formatUzPhone(digits)}
-        onChangeText={(t) => setDigits(digitsFromInput(t))}
-        keyboardType="number-pad"
-        autoComplete="tel-national"
-        placeholder="90 123 45 67"
+        label={strings.auth.usernameLabel}
+        value={username}
+        onChangeText={(t) => setUsername(t.replace(/\s/g, ""))}
+        autoCapitalize="none"
+        autoCorrect={false}
+        autoComplete="username"
+        editable={!loading}
+        autoFocus
+      />
+      <TextInput
+        mode="outlined"
+        label={strings.auth.passwordLabel}
+        value={password}
+        onChangeText={setPassword}
+        secureTextEntry={!showPassword}
+        autoCapitalize="none"
+        autoComplete="current-password"
         editable={!loading}
         onSubmitEditing={submit}
-        autoFocus
+        right={
+          <TextInput.Icon
+            icon={showPassword ? "eye-off" : "eye"}
+            onPress={() => setShowPassword((v) => !v)}
+          />
+        }
       />
 
       <Button
@@ -78,10 +96,17 @@ export default function LoginScreen() {
         disabled={!canSubmit}
         loading={loading}
       >
-        {strings.auth.sendCode}
+        {strings.auth.login}
       </Button>
 
-      <DevHint />
+      <Button
+        mode="text"
+        contentStyle={{ height: 52 }}
+        onPress={() => router.replace("/register")}
+        disabled={loading}
+      >
+        {strings.auth.noAccount}
+      </Button>
     </Screen>
   );
 }

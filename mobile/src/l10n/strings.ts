@@ -12,17 +12,30 @@ export const strings = {
   },
   auth: {
     loginTitle: "Kirish",
+    registerTitle: "Ro'yxatdan o'tish",
     phoneLabel: "Telefon raqami",
     phonePrefix: "+998",
-    sendCode: "Kod yuborish",
-    otpTitle: "Kodni kiriting",
-    otpSentTo: (phone: string) => `6 xonali kod ${phone} raqamiga yuborildi`,
-    otpLabel: "SMS kod",
-    verify: "Tasdiqlash",
-    resend: "Kodni qayta yuborish",
-    resendIn: (seconds: number) => `Kodni qayta yuborish (${seconds})`,
-    resent: "Kod qayta yuborildi",
-    changeNumber: "Raqamni o'zgartirish",
+    passwordLabel: "Parol",
+    passwordConfirmLabel: "Parolni tasdiqlang",
+    passwordHint: (n: number) => `Kamida ${n} ta belgi`,
+    passwordMismatch: "Parollar bir xil emas",
+    login: "Kirish",
+    register: "Ro'yxatdan o'tish",
+    haveAccount: "Akkauntingiz bormi? Kirish",
+    noAccount: "Akkauntingiz yo'qmi? Ro'yxatdan o'tish",
+    confirmationsOn:
+      "Server telefon tasdiqlashni talab qilmoqda. Supabase sozlamasida 'phone confirmations' ni o'chiring",
+    registerHint: "Username va parol o'ylab toping",
+    usernameLabel: "Username",
+    usernameHelper: "3–20 belgi: kichik lotin harflari, raqamlar va _",
+    usernameInvalid:
+      "Username 3–20 belgi bo'lib, faqat a–z, 0–9 va _ dan iborat bo'lsin",
+    passwordHelper: "Kamida 8 ta belgi",
+    passwordTooShort: "Parol kamida 8 ta belgidan iborat bo'lsin",
+    confirmPasswordLabel: "Parolni tasdiqlang",
+    passwordsMismatch: "Parollar bir xil emas",
+    passwordLeaked:
+      "Bu parol ma'lumotlar sizib chiqishida oshkor bo'lgan. Boshqa, noyob parol tanlang",
   },
   profile: {
     loadFailedTitle: "Profilni yuklab bo'lmadi",
@@ -38,7 +51,7 @@ export const strings = {
   },
   // Sinov rejimi uchun
   dev: {
-    hint: "Sinov rejimi: raqam +998 90 123 45 67, kod 123456",
+    hint: "Sinov rejimi: avval ro'yxatdan o'ting, keyin shu raqam va parol bilan kiring",
   },
   // Rollar uchun
   role: {
@@ -248,5 +261,11 @@ export const strings = {
     SMS_FAILED: "SMS yuborib bo'lmadi. Keyinroq urinib ko'ring",
     NETWORK: "Internet bilan aloqa yo'q. Ulanishni tekshiring",
     UNKNOWN: "Kutilmagan xato yuz berdi",
+    NOT_REGISTERED: "Bu raqam ro'yxatdan o'tmagan. Avval ro'yxatdan o'ting",
+    ALREADY_REGISTERED:
+      "Bu raqam allaqachon ro'yxatdan o'tgan. Kirish bo'limiga o'ting",
+    WEAK_PASSWORD: "Parol juda oddiy. Kamida 8 ta belgi kiriting",
+    USERNAME_TAKEN: "Bu username band. Boshqasini tanlang",
+    INVALID_CREDENTIALS: "Username yoki parol noto'g'ri",
   },
 } as const;

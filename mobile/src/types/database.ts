@@ -105,14 +105,14 @@ isOneToOne: false
                   ]
                 },"profiles": {
                   Row: {
-                    "created_at": string,"full_name": string | null,"id": string,"language": string,"phone": string | null,"role": string | null
+                    "created_at": string,"full_name": string | null,"id": string,"language": string,"phone": string | null,"role": string | null,"username": string | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "created_at"?: string,"full_name"?: string | null,"id": string,"language"?: string,"phone"?: string | null,"role"?: string | null
+                    "created_at"?: string,"full_name"?: string | null,"id": string,"language"?: string,"phone"?: string | null,"role"?: string | null,"username"?: string | null
                   }
                   Update: {
-                    "created_at"?: string,"full_name"?: string | null,"id"?: string,"language"?: string,"phone"?: string | null,"role"?: string | null
+                    "created_at"?: string,"full_name"?: string | null,"id"?: string,"language"?: string,"phone"?: string | null,"role"?: string | null,"username"?: string | null
                   }
                   Relationships: [
                     

@@ -3,7 +3,10 @@ import { strings } from "@/l10n/strings";
 export type AppErrorCode = keyof typeof strings.errors;
 
 function isAppCode(value: unknown): value is AppErrorCode {
-  return typeof value === "string" && Object.prototype.hasOwnProperty.call(strings.errors, value);
+  return (
+    typeof value === "string" &&
+    Object.prototype.hasOwnProperty.call(strings.errors, value)
+  );
 }
 
 // Supabase Auth (GoTrue) xato kodlari -> bizning kod
@@ -15,6 +18,12 @@ const AUTH_CODE_MAP: Record<string, AppErrorCode> = {
   sms_send_failed: "SMS_FAILED",
   phone_provider_disabled: "SMS_FAILED",
   validation_failed: "INVALID_PHONE",
+  // Parol bilan kirish/ro'yxatdan o'tish
+  email_exists: "USERNAME_TAKEN",
+  invalid_credentials: "INVALID_CREDENTIALS",
+  weak_password: "WEAK_PASSWORD",
+  phone_exists: "ALREADY_REGISTERED",
+  user_already_exists: "ALREADY_REGISTERED",
   session_expired: "UNAUTHENTICATED",
   session_not_found: "UNAUTHENTICATED",
   refresh_token_not_found: "UNAUTHENTICATED",
@@ -24,13 +33,22 @@ const AUTH_CODE_MAP: Record<string, AppErrorCode> = {
   "42501": "FORBIDDEN",
 };
 
-const NETWORK_RE = /network request failed|failed to fetch|fetch failed|networkerror|load failed/i;
+const NETWORK_RE =
+  /network request failed|failed to fetch|fetch failed|networkerror|load failed/i;
+// Kod kelmasa, xabar matni bo'yicha zaxira aniqlash
+const INVALID_CREDENTIALS_RE = /invalid login credentials/i;
+const ALREADY_REGISTERED_RE = /already (been )?registered/i;
 
-/** Supabase/PostgREST/Auth xatosidan bizning xato kodini ajratadi */
+/** Supabase/PostgREST/Auth xatosidan bizning xato kodimizni ajratadi */
 export function getErrorCode(error: unknown): AppErrorCode {
   if (!error) return "UNKNOWN";
 
-  const e = error as { message?: unknown; code?: unknown; name?: unknown; status?: unknown };
+  const e = error as {
+    message?: unknown;
+    code?: unknown;
+    name?: unknown;
+    status?: unknown;
+  };
   const message = typeof e.message === "string" ? e.message.trim() : "";
 
   // 1) PostgREST: raise exception ... message = 'SEATS_UNAVAILABLE'
@@ -40,7 +58,11 @@ export function getErrorCode(error: unknown): AppErrorCode {
   if (isAppCode(e.code)) return e.code;
 
   // 3) Tarmoq xatosi
-  if (e.name === "AuthRetryableFetchError" || e.status === 0 || NETWORK_RE.test(message)) {
+  if (
+    e.name === "AuthRetryableFetchError" ||
+    e.status === 0 ||
+    NETWORK_RE.test(message)
+  ) {
     return "NETWORK";
   }
 
@@ -48,6 +70,10 @@ export function getErrorCode(error: unknown): AppErrorCode {
   if (typeof e.code === "string" && AUTH_CODE_MAP[e.code]) {
     return AUTH_CODE_MAP[e.code];
   }
+
+  // 5) Xabar matni bo'yicha
+  if (INVALID_CREDENTIALS_RE.test(message)) return "INVALID_CREDENTIALS";
+  if (ALREADY_REGISTERED_RE.test(message)) return "ALREADY_REGISTERED";
 
   if (__DEV__) console.warn("Noma'lum xato:", error);
   return "UNKNOWN";
