@@ -1,6 +1,11 @@
 import { Ionicons } from "@expo/vector-icons";
 import { useState } from "react";
-import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, View } from "react-native";
+import {
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  View,
+} from "react-native";
 import {
   Button,
   Dialog,
@@ -13,7 +18,10 @@ import {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { getErrorMessage } from "@/core/errors";
-import { type RegisterRole, useRegisterProfile } from "@/features/onboarding/useRegisterProfile";
+import {
+  type RegisterRole,
+  useRegisterProfile,
+} from "@/features/onboarding/useRegisterProfile";
 import { strings } from "@/l10n/strings";
 
 type RoleCardProps = {
@@ -34,8 +42,12 @@ function RoleCard({ icon, title, hint, selected, onPress }: RoleCardProps) {
       style={[
         styles.card,
         {
-          borderColor: selected ? theme.colors.primary : theme.colors.outlineVariant,
-          backgroundColor: selected ? theme.colors.primaryContainer : theme.colors.surface,
+          borderColor: selected
+            ? theme.colors.primary
+            : theme.colors.outlineVariant,
+          backgroundColor: selected
+            ? theme.colors.primaryContainer
+            : theme.colors.surface,
         },
       ]}
     >
@@ -44,15 +56,15 @@ function RoleCard({ icon, title, hint, selected, onPress }: RoleCardProps) {
         size={40}
         color={selected ? theme.colors.primary : theme.colors.onSurfaceVariant}
       />
-      <KeyboardAvoidingView
-      style={[styles.root, { backgroundColor: theme.colors.background }]}
-      behavior={Platform.OS === "web" ? undefined : "padding"}
-    >
+      <View style={styles.cardText}>
         <Text variant="titleMedium">{title}</Text>
-        <Text variant="bodyMedium" style={{ color: theme.colors.onSurfaceVariant }}>
+        <Text
+          variant="bodyMedium"
+          style={{ color: theme.colors.onSurfaceVariant }}
+        >
           {hint}
         </Text>
-      </KeyboardAvoidingView>
+      </View>
     </Pressable>
   );
 }
@@ -91,7 +103,10 @@ export default function RoleScreen() {
       >
         <View style={styles.content}>
           <Text variant="headlineMedium">{strings.role.title}</Text>
-          <Text variant="bodyLarge" style={{ color: theme.colors.onSurfaceVariant }}>
+          <Text
+            variant="bodyLarge"
+            style={{ color: theme.colors.onSurfaceVariant }}
+          >
             {strings.role.subtitle}
           </Text>
 
@@ -122,8 +137,15 @@ export default function RoleScreen() {
           />
 
           <View style={styles.warning}>
-            <Ionicons name="information-circle" size={20} color={theme.colors.onSurfaceVariant} />
-            <Text variant="bodyMedium" style={{ color: theme.colors.onSurfaceVariant }}>
+            <Ionicons
+              name="information-circle"
+              size={20}
+              color={theme.colors.onSurfaceVariant}
+            />
+            <Text
+              variant="bodyMedium"
+              style={{ color: theme.colors.onSurfaceVariant }}
+            >
               {strings.role.warning}
             </Text>
           </View>
@@ -145,20 +167,28 @@ export default function RoleScreen() {
           <Dialog.Title>{strings.role.confirmTitle}</Dialog.Title>
           <Dialog.Content>
             <Text variant="bodyMedium">
-              {role === "driver" ? strings.role.confirmDriver : strings.role.confirmPassenger}
+              {role === "driver"
+                ? strings.role.confirmDriver
+                : strings.role.confirmPassenger}
             </Text>
             <Text variant="bodyMedium" style={styles.dialogWarning}>
               {strings.role.warning}
             </Text>
           </Dialog.Content>
           <Dialog.Actions>
-            <Button onPress={() => setConfirmOpen(false)}>{strings.role.cancel}</Button>
+            <Button onPress={() => setConfirmOpen(false)}>
+              {strings.role.cancel}
+            </Button>
             <Button onPress={onConfirm}>{strings.role.confirm}</Button>
           </Dialog.Actions>
         </Dialog>
       </Portal>
 
-      <Snackbar visible={errorText !== null} onDismiss={() => setErrorText(null)} duration={5000}>
+      <Snackbar
+        visible={errorText !== null}
+        onDismiss={() => setErrorText(null)}
+        duration={5000}
+      >
         {errorText ?? ""}
       </Snackbar>
     </View>

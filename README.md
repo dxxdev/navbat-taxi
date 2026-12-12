@@ -81,7 +81,8 @@ Barcha amallar PostgreSQL funksiyalari (RPC) orqali bajariladi; jadvallarga to'g
 - [x] Realtime yangilanishlar (Broadcast + zaxira polling)
 - [x] Bildirishnomalar outbox'i (Edge Function `notify` stub) va ilova ichidagi xabarlar
 - [x] Testlash: pgTAP (11 fayl, 184 test), parallel band qilish sinovi (Deno), ilova testlari (jest-expo)
-- [ ] Android build
+- [x] Bulutli Supabase'ga joylash skripti (`scripts/deploy-cloud.sh`) va staging qo'llanmasi
+- [ ] Android build (EAS preview APK yig'ildi; telefonda ishga tushmayapti, sabab aniqlanmoqda: `docs/build.md`)
 - [ ] Web deploy
 
 ## Ishga tushirish
@@ -261,15 +262,58 @@ navbat-taksi/
       l10n/       barcha matnlar (strings.ts)
       data/       TanStack Query hook'lari va RPC chaqiruvlari (catalog, driver, driverQueue, passenger, queryKeys)
       features/   ekranlar (driver/, passenger/ ...)
-      components/ umumiy komponentlar (ConfirmDialog, InfoDialog, LiveDot, Screen, ScreenContainer, Stepper ...)InfoDialog, Screen, ScreenContainer, Stepper ...)
+      components/ umumiy komponentlar (ConfirmDialog, InfoDialog, LiveDot, Screen, ScreenContainer, Stepper ...)
       types/      database.ts (generatsiya qilinadi), notifications.ts
-        supabase/   config.jsonc, migrations/, functions/ (notify), seed.sql
+  supabase/   config.jsonc, migrations/, functions/ (notify), seed.sql
     tests/
       database/   pgTAP testlari (01..10)
       load/       concurrent_booking.ts (Deno)
-  docs/       sql-snippets/, test-accounts.md, test-report.md
-   scripts/    dev-up.sh, sync-env.sh, test-all.sh, run-load-test.sh, setup-local-vault.sql, setup-local.md, run-web.sh, run-android.sh
+  docs/       sql-snippets/, staging.md, build.md, test-accounts.md, test-report.md
+  scripts/    dev-up.sh, sync-env.sh, deploy-cloud.sh, build-web.sh, build-android.sh, test-all.sh, run-load-test.sh, setup-local-vault.sql, setup-local.md, run-web.sh, run-android.sh
 ```
+
+## Bulutli Supabase va Android build
+
+Batafsil qo'llanmalar: `docs/staging.md` (bulut) va `docs/build.md` (web va Android). Bu yerda qisqa xulosa.
+
+### Bulutli Supabase
+
+```bash
+npx supabase login
+npx supabase link --project-ref <ref>
+./scripts/deploy-cloud.sh        # db push (so'rab turadi) + Edge Function `notify`
+```
+
+Skriptdan keyin qo'lda bajariladigan qadamlar:
+
+1. `supabase/seed.sql` ni Studio → SQL Editor'da bir marta ishga tushirish (idempotent; yo'nalishlarsiz yo'lovchi ekrani bo'sh).
+2. Authentication → Providers: **Email yoqilgan, "Confirm email" o'chirilgan**; Phone o'chiq.
+3. Realtime → Settings: **Allow public access** yoqilgan (kirmagan yo'lovchi uchun ochiq `route:*` kanallari).
+4. Ixtiyoriy: `NOTIFY_WEBHOOK_SECRET` va Vault sirlari (`notify_url`, `notify_webhook_secret`). Sirni har muhit uchun YANGI yarating.
+
+Muhim:
+
+- Bulutga `supabase config push` qilmang: `config.jsonc` dagi eski `sms`/`twilio`/`test_otp` bo'limi bulutga keraksiz sozlama yozadi. Auth faqat Dashboard'da sozlanadi.
+- Hosted Supabase `@navbattaxi.uz` kabi soxta email domenini rad etsa, `USERNAME_DOMAIN` ni (`src/core/username.ts`) almashtiring.
+- Production oldidan: `update public.settings set value = '[15, 30, 60]'::jsonb where key = 'booking.wait_options_min';`
+
+### Android APK (EAS Build)
+
+```bash
+cd mobile
+npx expo install --fix                 # paket versiyalarini SDK 58 ga moslash
+npx expo-doctor                        # 20/20 bo'lishi kerak
+npx eas-cli@latest login
+npx eas-cli@latest env:create preview --name EXPO_PUBLIC_SUPABASE_URL --value "https://<ref>.supabase.co" --visibility plaintext
+npx eas-cli@latest env:create preview --name EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY --value "sb_publishable_..." --visibility plaintext
+npx eas-cli@latest env:create preview --name EXPO_PUBLIC_SHOW_TEST_WAITS --value 1 --visibility plaintext
+npx eas-cli@latest build -p android --profile preview
+```
+
+- EAS build `mobile/.env*.local` fayllarini ko'rmaydi (`.gitignore`): `EXPO_PUBLIC_*` qiymatlari faqat EAS muhitidan (`preview`) olinadi. O'zgaruvchilarni build'dan KEYIN qo'shsangiz, qayta build kerak.
+- `supabase.ts` env yo'q bo'lsa ilova yuklanishida xato tashlaydi: bu belgi ilovaning ochilmasligi yoki splash'da qotishi.
+- Release APK faqat `https` bilan ishlaydi; lokal `http://192.168...` Supabase faqat Expo Go / development build'da.
+- Xatoni ko'rish: `adb logcat *:E | grep -i -E "ReactNativeJS|FATAL"`.
 
 ## Realtime
 
@@ -463,3 +507,13 @@ Haydovchini admin tasdiqlashi o'rniga `settings` dagi `driver.auto_approve = tru
 - `strings.ts` va `errors.ts` kengaytirildi: `USERNAME_TAKEN`, `INVALID_CREDENTIALS`, `WEAK_PASSWORD`.
 - `npm run gen:types` kerak (yangi ustun).
 - Ma'lum cheklovlar: `profiles.phone` bo'sh, shuning uchun telefon va "Qo'ng'iroq" tugmalari ko'rinmaydi; parolni tiklash yo'q; `otp.tsx` va eski telefon kodi hali o'chirilmagan; `docs/demo-script.md` va `docs/test-accounts.md` yangilanmagan.
+
+### 20-qism: bulutli Supabase va Android build
+
+- `scripts/deploy-cloud.sh`: bog'langan bulutli loyihaga `db push` (tasdiqlash bilan, avval `--dry-run`) va Edge Function `notify` ni yuboradi.
+- `docs/staging.md` Auth bo'limi username + parol oqimiga moslandi (Email yoqilgan, "Confirm email" o'chiq, Phone o'chiq).
+- `mobile/app.json`: keraksiz `RECORD_AUDIO` ruxsati olib tashlandi, `android.versionCode` qo'shildi (`appVersionSource: local`), `expo-image-picker` da kamera va mikrofon so'ralmaydi.
+- `mobile/app/(onboarding)/role.tsx`: `RoleCard` ichidagi adashib qo'yilgan `KeyboardAvoidingView` o'rniga oddiy `View` (matn kartada to'g'ri chiqadi).
+- `npx expo install --fix`: Expo SDK 58 paket versiyalari moslandi (`expo-doctor` ogohlantirishlari).
+- Yangi migratsiya yo'q, `npm run gen:types` kerak emas.
+- Ma'lum cheklovlar: EAS preview APK telefonda ishga tushmayapti; birinchi gumon: build'da `EXPO_PUBLIC_*` env yo'qligi (`env:list preview` bilan tekshiriladi), keyin `adb logcat`. `docs/demo-script.md` va `docs/test-accounts.md` hali telefon + OTP oqimiga yozilgan.

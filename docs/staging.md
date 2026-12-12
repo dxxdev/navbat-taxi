@@ -42,14 +42,17 @@ select vault.create_secret('<SECRET>', 'notify_webhook_secret', 'notify webhook 
 ```
 Tekshirish: `docs/sql-snippets/` dagi so'rovlar, `select status, attempts from public.notifications order by created_at desc limit 5;` → `sent`.
 
-## 5. Auth: telefon va sinov raqamlari
+## 5. Auth: username + parol
 
-Dashboard → Authentication → Providers → **Phone**:
-1. Yoqing. Hosted'da SMS provayder (Twilio / MessageBird / Vonage va h.k.) maydonlari majburiy bo'lishi mumkin: sinov uchun placeholder qiymatlar qabul qilinishini sinab ko'ring (lokalda shunday ishlaydi; hosted'da tekshirilmagan taxmin).
-2. "Test Phone Numbers and OTPs" bo'limiga demo raqamlarni qo'shing (`998911000001..04` → `123456`; formatni Dashboard ko'rsatadi).
-3. "Enable phone confirmations" yoqilgan bo'lsin.
+Dashboard → Authentication:
+1. **Sign In / Providers → Email**: yoqilgan; **"Confirm email" O'CHIRILGAN** (aks holda `signUp` sessiya qaytarmaydi va `username@navbattaxi.uz` ga hech qachon xat bormaydi).
+2. **Phone** provayderi: o'chiq (endi ishlatilmaydi).
+3. Password min length: 8 (ilova ham 8 ni talab qiladi).
+4. "Prevent use of leaked passwords" Pro rejada bor; Free'da ilovaning o'z HIBP tekshiruvi ishlaydi.
+5. Site URL / redirect: hozir kerak emas.
 
-Test raqamlarga SMS ketmaydi, shuning uchun provayder to'lovi kerak emas.
+Test: ilovada `/register` → yangi username va noyob parol → rol tanlash.
+Zaxira email+parol ekrani endi kerak emas (asosiy oqim shu).
 
 ### Zaxira variant: SMS ishlamasa — email + parol (faqat staging)
 

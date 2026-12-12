@@ -9,13 +9,11 @@
     "userInterfaceStyle": "light",
     "android": {
       "package": "uz.navbattaksi.app",
+      "versionCode": 1,
       "adaptiveIcon": {
         "backgroundColor": "#E6F4FE",
         "foregroundImage": "./assets/images/android-icon-foreground.png"
-      },
-      "permissions": [
-        "android.permission.RECORD_AUDIO"
-      ]
+      }
     },
     "web": {
       "bundler": "metro",
@@ -36,9 +34,12 @@
       [
         "expo-image-picker",
         {
-          "photosPermission": "Hujjat va mashina rasmlarini yuklash uchun galereyaga ruxsat kerak."
+          "photosPermission": "Hujjat va mashina rasmlarini yuklash uchun galereyaga ruxsat kerak.",
+          "cameraPermission": false,
+          "microphonePermission": false
         }
-      ]
+      ],
+      "expo-status-bar"
     ],
     "experiments": {
       "typedRoutes": true
