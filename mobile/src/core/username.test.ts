@@ -14,7 +14,7 @@ describe("username", () => {
     expect(isValidUsername("ali 123")).toBe(false);
   });
 
-  it("usernameToEmail", () => {
-    expect(usernameToEmail("ali_123")).toBe("ali_123@navbattaxi.uz");
+    it("usernameToEmail", () => {
+    expect(usernameToEmail("ali_123")).toBe("ali_123@gmail.com");
   });
 });

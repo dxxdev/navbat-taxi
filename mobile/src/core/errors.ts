@@ -27,6 +27,7 @@ const AUTH_CODE_MAP: Record<string, AppErrorCode> = {
   session_expired: "UNAUTHENTICATED",
   session_not_found: "UNAUTHENTICATED",
   refresh_token_not_found: "UNAUTHENTICATED",
+  email_address_invalid: "EMAIL_DOMAIN_REJECTED",
   // PostgREST
   PGRST301: "UNAUTHENTICATED",
   PGRST303: "UNAUTHENTICATED",

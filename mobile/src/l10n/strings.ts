@@ -266,6 +266,8 @@ export const strings = {
       "Bu raqam allaqachon ro'yxatdan o'tgan. Kirish bo'limiga o'ting",
     WEAK_PASSWORD: "Parol juda oddiy. Kamida 8 ta belgi kiriting",
     USERNAME_TAKEN: "Bu username band. Boshqasini tanlang",
-    INVALID_CREDENTIALS: "Username yoki parol noto'g'ri",
+        INVALID_CREDENTIALS: "Username yoki parol noto'g'ri",
+    EMAIL_DOMAIN_REJECTED:
+      "Server username domenini qabul qilmadi. Dasturchiga murojaat qiling",
   },
 } as const;
