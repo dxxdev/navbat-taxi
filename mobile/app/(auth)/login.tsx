@@ -8,6 +8,7 @@ import { setPendingRedirect } from "@/core/redirect";
 import { supabase } from "@/core/supabase";
 import { normalizeUsername, usernameToEmail } from "@/core/username";
 import { strings } from "@/l10n/strings";
+import { Button as Btn } from "@/components/ui/Button";
 
 export default function LoginScreen() {
   const router = useRouter();
@@ -89,15 +90,7 @@ export default function LoginScreen() {
         }
       />
 
-      <Button
-        mode="contained"
-        contentStyle={{ height: 52 }}
-        onPress={submit}
-        disabled={!canSubmit}
-        loading={loading}
-      >
-        {strings.auth.login}
-      </Button>
+      <Btn variant="danger" loading>{strings.auth.login}</Btn>
 
       <Button
         mode="text"
