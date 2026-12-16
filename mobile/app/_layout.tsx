@@ -14,6 +14,8 @@ import * as SplashScreen from "expo-splash-screen";
 import { useEffect, useRef, useState } from "react";
 import { StyleSheet, View } from "react-native";
 import { Button, PaperProvider, Text, useTheme } from "react-native-paper";
+import { useFonts } from "expo-font";
+import { interFonts } from "@/core/fonts";
 
 import { clearPendingRedirect, getPendingRedirect } from "@/core/redirect";
 import { LoadingView } from "@/components/LoadingView";
@@ -79,8 +81,12 @@ function Gate() {
   const { session, loading, signOut } = useSession();
   const profileQuery = useProfile();
 
+  const [fontsLoaded, fontError] = useFonts(interFonts);
+  // Shrift yuklanmasa ham ilova ochilsin (tizim shrifti bilan)
+  const fontsReady = fontsLoaded || !!fontError;
+
   const profileLoading = !!session && profileQuery.isPending;
-  const ready = !loading && !profileLoading;
+  const ready = !loading && !profileLoading && fontsReady;
   const profileFailed = ready && !!session && profileQuery.isError;
 
   useEffect(() => {

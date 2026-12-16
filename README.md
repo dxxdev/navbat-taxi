@@ -40,6 +40,7 @@ Bir hisob — bitta rol (ro'yxatdan o'tishda tanlanadi).
 - React Native Paper (Material 3)
 - Supabase JS
 - expo-crypto (idempotentlik kaliti uchun UUID)
+- Inter shrifti (`@expo-google-fonts/inter`), dizayn tokenlari Figma'dan
 
 ### Backend (`supabase/`)
 
@@ -70,6 +71,7 @@ Barcha amallar PostgreSQL funksiyalari (RPC) orqali bajariladi; jadvallarga to'g
 - [x] Expo loyihasini sozlash
 - [x] Navigatsiya
 - [x] UI komponentlari (Paper, Material 3)
+- [x] Dizayn asoslari (Figma tokenlari: ranglar, Inter shrifti, oraliq, radius, soya)
 - [x] Supabase integratsiyasi
 - [x] Autentifikatsiya va rollar
 - [x] Username + parol bilan ro'yxatdan o'tish va kirish (sizib chiqqan parollarni tekshirish bilan)
@@ -258,7 +260,7 @@ navbat-taksi/
     app/        Expo Router marshrutlari
       (auth)/, (onboarding)/, driver/, passenger/ (index, queue/[routeId], book/[entryId], booking)
     src/
-      core/       supabase klienti, auth, guards, redirect, realtime, xatolar, useCountdown, format, notifications, username, pwned
+      core/       supabase klienti, auth, guards, redirect, realtime, xatolar, useCountdown, format, notifications, username, pwned, tokens, fonts, themenotifications, username, pwned
       l10n/       barcha matnlar (strings.ts)
       data/       TanStack Query hook'lari va RPC chaqiruvlari (catalog, driver, driverQueue, passenger, queryKeys)
       features/   ekranlar (driver/, passenger/ ...)
@@ -517,3 +519,12 @@ Haydovchini admin tasdiqlashi o'rniga `settings` dagi `driver.auto_approve = tru
 - `npx expo install --fix`: Expo SDK 58 paket versiyalari moslandi (`expo-doctor` ogohlantirishlari).
 - Yangi migratsiya yo'q, `npm run gen:types` kerak emas.
 - Ma'lum cheklovlar: EAS preview APK telefonda ishga tushmayapti; birinchi gumon: build'da `EXPO_PUBLIC_*` env yo'qligi (`env:list preview` bilan tekshiriladi), keyin `adb logcat`. `docs/demo-script.md` va `docs/test-accounts.md` hali telefon + OTP oqimiga yozilgan.
+
+### 21-qism: dizayn asoslari (Figma tokenlari)
+
+- Figma faylidagi "NavbatTaxi · 01 Asoslar" o'zgaruvchilari kodga o'tkazildi: ranglar, oraliq (8 px qadam), radius, soyalar va matn uslublari.
+- `src/core/tokens.ts`: barcha tokenlar bitta joyda. `src/core/theme.ts`: Paper (Material 3) temasi shu tokenlardan quriladi, matn variantlari Figma uslublariga bog'langan.
+- `src/core/fonts.ts` va `app/_layout.tsx`: Inter shrifti (400, 500, 600, 700) ilova ochilishida yuklanadi. Yuklanmasa, ilova tizim shrifti bilan ochiladi.
+- `docs/design-tokens.md`: tokenlar jadvali va Paper variantlari xaritasi.
+- Yangi paket: `@expo-google-fonts/inter`. Baza o'zgarmadi, `npm run gen:types` kerak emas.
+- Ma'lum cheklovlar: tugma balandligi Figma'da 48 px, loyiha qoidasi bo'yicha 52 px qoldirildi. Komponent o'lchamlari (tugma, maydon, chip, karta, dialog) va `LiveDot` ranglari hali tokenlarga o'tkazilmagan.
