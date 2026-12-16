@@ -1,110 +1,174 @@
 
-import { useMemo } from "react";
-import type { ComponentProps } from "react";
-import type { StyleProp, ViewStyle } from "react-native";
-import { Button as PaperButton } from "react-native-paper";
+import { useState } from 'react';
+import {
+  Pressable,
+  StyleSheet,
+  Text,
+  ViewStyle,
+  Platform,
+} from 'react-native';
+import { ActivityIndicator, useTheme } from 'react-native-paper';
 
-import { colors, fontFamily, layout, radius, type } from "@/core/tokens";
+type ButtonVariant =
+  | 'primary'
+  | 'secondary'
+  | 'outlined'
+  | 'text'
+  | 'danger';
 
-type ButtonVariant = "primary" | "secondary" | "outlined" | "text" | "danger";
-type ButtonSize = "small" | "medium" | "large";
+type ButtonSize = 'small' | 'medium' | 'large';
 
-type PaperButtonProps = ComponentProps<typeof PaperButton>;
-
-export type ButtonProps = Omit<
-  PaperButtonProps,
-  "mode" | "buttonColor" | "textColor" | "contentStyle" | "labelStyle" | "compact"
-> & {
+interface ButtonProps {
+  children: string;
   variant?: ButtonVariant;
   size?: ButtonSize;
+  disabled?: boolean;
+  loading?: boolean;
   fullWidth?: boolean;
-  style?: StyleProp<ViewStyle>;
-};
+  onPress?: () => void;
+}
 
 export function Button({
-  variant = "primary",
-  size = "medium",
-  fullWidth = false,
-  loading = false,
-  disabled = false,
-  icon,
-  style,
   children,
-  ...props
+  variant = 'primary',
+  size = 'medium',
+  disabled = false,
+  loading = false,
+  fullWidth = false,
+  onPress,
 }: ButtonProps) {
-  const palette = useMemo(() => {
-    switch (variant) {
-      case "secondary":
-        return {
-          mode: "contained" as const,
-          background: colors.tint,
-          foreground: colors.pressed,
-        };
-      case "outlined":
-        return {
-          mode: "outlined" as const,
-          background: colors.surface,
-          foreground: colors.primary,
-        };
-      case "text":
-        return {
-          mode: "text" as const,
-          background: "transparent",
-          foreground: colors.primary,
-        };
-      case "danger":
-        return {
-          mode: "contained" as const,
-          background: colors.errorBg,
-          foreground: colors.error,
-        };
-      default:
-        return {
-          mode: "contained" as const,
-          background: colors.primary,
-          foreground: colors.surface,
-        };
-    }
-  }, [variant]);
+  const theme = useTheme();
 
-  const buttonHeight =
-    size === "small" ? 44 : size === "large" ? 56 : layout.buttonHeight;
+  const [isHovered, setIsHovered] = useState(false);
+  const [isPressed, setIsPressed] = useState(false);
 
   const isDisabled = disabled || loading;
+  const isActive =
+    !isDisabled && (isHovered || isPressed);
+
+  const colors = {
+    primary: {
+      background: theme.colors.primary,
+      text: theme.colors.onPrimary,
+      border: theme.colors.primary,
+    },
+    secondary: {
+      background: theme.colors.secondaryContainer,
+      text: theme.colors.onSecondaryContainer,
+      border: theme.colors.secondaryContainer,
+    },
+    outlined: {
+      background: isActive
+        ? theme.colors.primary
+        : 'transparent',
+      text: isActive
+        ? theme.colors.onPrimary
+        : theme.colors.primary,
+      border: theme.colors.primary,
+    },
+    text: {
+      background: isActive
+        ? theme.colors.surfaceVariant
+        : 'transparent',
+      text: theme.colors.primary,
+      border: 'transparent',
+    },
+    danger: {
+      background: theme.colors.error,
+      text: theme.colors.onError,
+      border: theme.colors.error,
+    },
+  };
+
+  const currentColors = colors[variant];
+
+  const sizes = {
+    small: {
+      paddingVertical: 8,
+      paddingHorizontal: 14,
+      fontSize: 13,
+    },
+    medium: {
+      paddingVertical: 12,
+      paddingHorizontal: 20,
+      fontSize: 15,
+    },
+    large: {
+      paddingVertical: 16,
+      paddingHorizontal: 24,
+      fontSize: 16,
+    },
+  };
+
+  const currentSize = sizes[size];
 
   return (
-    <PaperButton
-      {...props}
-      mode={palette.mode}
-      buttonColor={isDisabled ? colors.disabled : palette.background}
-      textColor={isDisabled ? colors.disabledInk : palette.foreground}
-      loading={loading}
+    <Pressable
       disabled={isDisabled}
-      icon={icon ?? (variant === "danger" ? "alert-circle-outline" : undefined)}
-      compact={false}
-      contentStyle={{
-        height: buttonHeight,
-        paddingHorizontal: 20,
+      onPress={onPress}
+      onHoverIn={() => {
+        if (!isDisabled) setIsHovered(true);
       }}
-      labelStyle={{
-        fontFamily: fontFamily.semiBold,
-        fontSize: type.button.fontSize,
-        lineHeight: type.button.lineHeight,
-        letterSpacing: type.button.letterSpacing,
+      onHoverOut={() => setIsHovered(false)}
+      onPressIn={() => {
+        if (!isDisabled) setIsPressed(true);
       }}
+      onPressOut={() => setIsPressed(false)}
       style={[
+        styles.button,
         {
-          borderRadius: radius.md,
-          alignSelf: fullWidth ? "stretch" : "auto",
-          borderColor:
-            variant === "outlined" ? colors.outline : "transparent",
-        },
-        style,
+          backgroundColor: currentColors.background,
+          borderColor: currentColors.border,
+          paddingVertical: currentSize.paddingVertical,
+          paddingHorizontal: currentSize.paddingHorizontal,
+          width: fullWidth ? '100%' : undefined,
+          opacity: isDisabled ? 0.5 : 1,
+          transform: [
+            {
+              scale: isPressed && !isDisabled ? 0.97 : 1,
+            },
+          ],
+          cursor:
+            Platform.OS === 'web'
+              ? isDisabled
+                ? 'not-allowed'
+                : 'pointer'
+              : undefined,
+        } as ViewStyle,
+        variant === 'outlined' && styles.outlined,
       ]}
     >
-      {children}
-    </PaperButton>
+      {loading ? (
+        <ActivityIndicator
+          size="small"
+          color={currentColors.text}
+        />
+      ) : (
+        <Text
+          style={{
+            color: currentColors.text,
+            fontSize: currentSize.fontSize,
+            fontWeight: '600',
+          }}
+        >
+          {children}
+        </Text>
+      )}
+    </Pressable>
   );
 }
 
-export default Button;
+const styles = StyleSheet.create({
+  button: {
+    minHeight: 44,
+    alignItems: 'center',
+    justifyContent: 'center',
+    flexDirection: 'row',
+    borderRadius: 10,
+    borderWidth: 1,
+    overflow: 'hidden',
+  },
+  outlined: {
+    borderWidth: 1,
+  },
+});

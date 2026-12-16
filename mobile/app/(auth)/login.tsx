@@ -90,7 +90,7 @@ export default function LoginScreen() {
         }
       />
 
-      <Btn>{strings.auth.login}</Btn>
+      <Btn variant="danger" loading>{strings.auth.login}</Btn>
 
       <Button
         mode="text"
