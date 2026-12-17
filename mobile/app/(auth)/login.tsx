@@ -1,41 +1,26 @@
-
 import { useEffect, useState } from "react";
 import { useLocalSearchParams, useRouter } from "expo-router";
-import {
-  Pressable,
-  StyleSheet,
-  View,
-} from "react-native";
+import { Pressable, StyleSheet, View } from "react-native";
 import { Text, TextInput } from "react-native-paper";
 
 import { Screen } from "@/components/Screen";
 import { AppBar } from "@/components/AppBar";
 import { Input } from "@/components/ui/Input";
 import { Button } from "@/components/ui/Button";
+import { Notice } from "@/components/ui/Notice";
 import { UserIcon, ListIcon } from "@/components/icons";
 
-import { useSnackbar } from "@/components/SnackbarProvider";
-
+import { getErrorMessage } from "@/core/errors";
 import { setPendingRedirect } from "@/core/redirect";
 import { supabase } from "@/core/supabase";
-import {
-  normalizeUsername,
-  usernameToEmail,
-} from "@/core/username";
+import { normalizeUsername, usernameToEmail } from "@/core/username";
 
-import {
-  colors,
-  fontFamily,
-  radius,
-  spacing,
-  type,
-} from "@/core/tokens";
+import { colors, fontFamily, radius, spacing, type } from "@/core/tokens";
 
 import { strings } from "@/l10n/strings";
 
 export default function LoginScreen() {
   const router = useRouter();
-  const { showError } = useSnackbar();
 
   const params = useLocalSearchParams<{
     redirectTo?: string | string[];
@@ -49,6 +34,8 @@ export default function LoginScreen() {
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
+  // Kirish xatosi matni (Snackbar o'rniga maydon ostida ko'rsatiladi)
+  const [errorText, setErrorText] = useState<string | null>(null);
 
   useEffect(() => {
     if (redirectTo) {
@@ -59,13 +46,12 @@ export default function LoginScreen() {
   const normalizedUsername = normalizeUsername(username);
 
   const canSubmit =
-    normalizedUsername.length > 0 &&
-    password.length > 0 &&
-    !loading;
+    normalizedUsername.length > 0 && password.length > 0 && !loading;
 
   async function handleLogin() {
     if (!canSubmit) return;
 
+    setErrorText(null);
     setLoading(true);
 
     try {
@@ -74,11 +60,10 @@ export default function LoginScreen() {
         password,
       });
 
-      if (error) {
-        showError(error);
-      }
+      // Noto'g'ri login/parol va boshqa xatolar o'zbekcha matnga o'giriladi
+      if (error) setErrorText(getErrorMessage(error));
     } catch (error) {
-      showError(error);
+      setErrorText(getErrorMessage(error));
     } finally {
       setLoading(false);
     }
@@ -99,47 +84,34 @@ export default function LoginScreen() {
   return (
     <Screen>
       <View style={styles.container}>
-
         {/* AppBar */}
-        <AppBar
-          title={strings.app.name}
-          onBack={handleBack}
-        />
+        <AppBar title={strings.app.name} onBack={handleBack} />
 
         {/* Main content */}
         <View style={styles.content}>
-
           {/* Intro */}
           <View style={styles.intro}>
-
             <View style={styles.iconContainer}>
               <UserIcon width={20} height={22} />
             </View>
 
-            <Text style={styles.roleLabel}>
-              {strings.auth.passengerAccount}
-            </Text>
+            <Text style={styles.roleLabel}>{strings.auth.passengerAccount}</Text>
 
-            <Text style={styles.heading}>
-              {strings.auth.loginHeading}
-            </Text>
+            <Text style={styles.heading}>{strings.auth.loginHeading}</Text>
 
-            <Text style={styles.description}>
-              {strings.auth.loginDescription}
-            </Text>
-
+            <Text style={styles.description}>{strings.auth.loginDescription}</Text>
           </View>
 
           {/* Login form */}
           <View style={styles.form}>
-
             <Input
               label={strings.auth.usernameLabel}
               placeholder={strings.auth.usernamePlaceholder}
               value={username}
-              onChangeText={(value) =>
-                setUsername(value.replace(/\s/g, ""))
-              }
+              onChangeText={(value) => {
+                setUsername(value.replace(/\s/g, ""));
+                setErrorText(null);
+              }}
               autoCapitalize="none"
               autoCorrect={false}
               autoComplete="username"
@@ -151,7 +123,10 @@ export default function LoginScreen() {
               label={strings.auth.passwordLabel}
               placeholder={strings.auth.passwordPlaceholder}
               value={password}
-              onChangeText={setPassword}
+              onChangeText={(value) => {
+                setPassword(value);
+                setErrorText(null);
+              }}
               secureTextEntry={!showPassword}
               autoCapitalize="none"
               autoComplete="current-password"
@@ -160,45 +135,34 @@ export default function LoginScreen() {
               onSubmitEditing={handleLogin}
               right={
                 <TextInput.Icon
-                  icon={
-                    showPassword
-                      ? "eye-off-outline"
-                      : "eye-outline"
-                  }
+                  icon={showPassword ? "eye-off-outline" : "eye-outline"}
                   color={colors.muted}
-                  onPress={() =>
-                    setShowPassword((value) => !value)
-                  }
+                  onPress={() => setShowPassword((value) => !value)}
                 />
               }
             />
 
+            {errorText ? <Notice variant="error">{errorText}</Notice> : null}
           </View>
 
           {/* Queue information */}
           <View style={styles.infoCard}>
-
             <View style={styles.infoIcon}>
               <ListIcon width={28} height={22} />
             </View>
 
             <View style={styles.infoContent}>
-              <Text style={styles.infoTitle}>
-                {strings.auth.queueOpenTitle}
-              </Text>
+              <Text style={styles.infoTitle}>{strings.auth.queueOpenTitle}</Text>
 
               <Text style={styles.infoDescription}>
                 {strings.auth.queueOpenDescription}
               </Text>
             </View>
-
           </View>
-
         </View>
 
         {/* Footer */}
         <View style={styles.footer}>
-
           <Button
             variant="primary"
             size="large"
@@ -211,25 +175,17 @@ export default function LoginScreen() {
           </Button>
 
           <View style={styles.registerContainer}>
-
-            <Text style={styles.registerText}>
-              {strings.auth.noAccountQuestion}
-            </Text>
+            <Text style={styles.registerText}>{strings.auth.noAccountQuestion}</Text>
 
             <Pressable
               onPress={handleRegister}
               disabled={loading}
               accessibilityRole="button"
             >
-              <Text style={styles.registerLink}>
-                {strings.auth.registerLink}
-              </Text>
+              <Text style={styles.registerLink}>{strings.auth.registerLink}</Text>
             </Pressable>
-
           </View>
-
         </View>
-
       </View>
     </Screen>
   );
