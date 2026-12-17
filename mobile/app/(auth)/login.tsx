@@ -65,7 +65,7 @@ export default function LoginScreen() {
       <Input
         label={strings.auth.usernameLabel}
         value={username}
-        onChangeText={(t) => setUsername(t.replace(/\s/g, ""))}
+        onChangeText={(value) => setUsername(value.replace(/\s/g, ""))}
         onSubmitEditing={submit}
         autoCapitalize="none"
         autoCorrect={false}
@@ -86,7 +86,7 @@ export default function LoginScreen() {
         right={
           <TextInput.Icon
             icon={showPassword ? "eye-off" : "eye"}
-            onPress={() => setShowPassword((v) => !v)}
+            onPress={() => setShowPassword((value) => !value)}
           />
         }
       />
