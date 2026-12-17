@@ -9,8 +9,25 @@ export const strings = {
     retry: "Qayta urinish",
     signOut: "Chiqish",
     close: "Yopish",
+    back: "Orqaga",
   },
   auth: {
+    loginHeading: "Hisobga kiring",
+    loginDescription: "Taksida joy band qilish uchun hisobingizga kiring.",
+
+    passengerAccount: "YO‘LOVCHI HISOBI",
+
+    usernamePlaceholder: "Nomni kiriting",
+    passwordPlaceholder: "Parolni kiriting",
+
+    noAccountQuestion: "Hisobingiz yo‘qmi?",
+    registerLink: "Ro‘yxatdan o‘tish",
+
+    queueOpenTitle: "Navbat ochiq",
+    queueOpenDescription: "Navbatni hisobga kirmasdan ham ko‘rishingiz mumkin.",
+
+    back: "Orqaga",
+
     loginTitle: "Kirish",
     registerTitle: "Ro'yxatdan o'tish",
     phoneLabel: "Telefon raqami",
@@ -266,7 +283,7 @@ export const strings = {
       "Bu raqam allaqachon ro'yxatdan o'tgan. Kirish bo'limiga o'ting",
     WEAK_PASSWORD: "Parol juda oddiy. Kamida 8 ta belgi kiriting",
     USERNAME_TAKEN: "Bu username band. Boshqasini tanlang",
-        INVALID_CREDENTIALS: "Username yoki parol noto'g'ri",
+    INVALID_CREDENTIALS: "Username yoki parol noto'g'ri",
     EMAIL_DOMAIN_REJECTED:
       "Server username domenini qabul qilmadi. Dasturchiga murojaat qiling",
   },
