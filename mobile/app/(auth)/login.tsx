@@ -9,6 +9,7 @@ import { supabase } from "@/core/supabase";
 import { normalizeUsername, usernameToEmail } from "@/core/username";
 import { strings } from "@/l10n/strings";
 import { Button as Btn } from "@/components/ui/Button";
+import { Input } from "@/components/ui/Input";
 
 export default function LoginScreen() {
   const router = useRouter();
@@ -61,19 +62,19 @@ export default function LoginScreen() {
         {strings.auth.loginTitle}
       </Text>
 
-      <TextInput
-        mode="outlined"
+      <Input
         label={strings.auth.usernameLabel}
         value={username}
         onChangeText={(t) => setUsername(t.replace(/\s/g, ""))}
+        onSubmitEditing={submit}
         autoCapitalize="none"
         autoCorrect={false}
         autoComplete="username"
         editable={!loading}
         autoFocus
       />
-      <TextInput
-        mode="outlined"
+
+      <Input
         label={strings.auth.passwordLabel}
         value={password}
         onChangeText={setPassword}
@@ -90,7 +91,9 @@ export default function LoginScreen() {
         }
       />
 
-      <Btn variant="danger" loading>{strings.auth.login}</Btn>
+      <Btn onPress={submit} variant="primary">
+        {strings.auth.login}
+      </Btn>
 
       <Button
         mode="text"
