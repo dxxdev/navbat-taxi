@@ -42,7 +42,9 @@ export function getGuardRedirect({
   const inDriver = group === "driver";
 
   if (!hasSession) {
-    return inAuth || isPublicRoute(segments) ? null : LOGIN_ROUTE;
+    if (inAuth || isPublicRoute(segments)) return null;
+    // Bosh sahifa ("/") kirmagan yo'lovchiga ham ochiq: u yerda yo'nalish tanlanadi
+    return segments.length === 0 ? PASSENGER_HOME : LOGIN_ROUTE;
   }
 
   // Profil hali yuklanmagan: kutamiz
@@ -65,7 +67,10 @@ export function getGuardRedirect({
   }
 }
 
-export function getDriverRedirect(pathname: string, driver: MyDriver | undefined): string | null {
+export function getDriverRedirect(
+  pathname: string,
+  driver: MyDriver | undefined,
+): string | null {
   if (driver === undefined) return null; // hali yuklanmoqda
 
   let target: string;
@@ -75,7 +80,10 @@ export function getDriverRedirect(pathname: string, driver: MyDriver | undefined
 
   // approved bo'lsa /driver ichidagi barcha ichki sahifalar ruxsat etiladi
   if (target === "/driver") {
-    return pathname === "/driver" || pathname.startsWith("/driver/") && pathname !== "/driver/register" && pathname !== "/driver/status"
+    return pathname === "/driver" ||
+      (pathname.startsWith("/driver/") &&
+        pathname !== "/driver/register" &&
+        pathname !== "/driver/status")
       ? null
       : target;
   }

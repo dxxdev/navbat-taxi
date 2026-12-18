@@ -31,11 +31,14 @@ describe("isPublicRoute", () => {
 
 describe("getGuardRedirect", () => {
   it("sessiya yuklanayotganda joyida qoladi", () => {
-    expect(g({ sessionLoading: true, hasSession: false, segments: ["driver"] })).toBeNull();
+    expect(
+      g({ sessionLoading: true, hasSession: false, segments: ["driver"] }),
+    ).toBeNull();
   });
 
   describe("sessiya yo'q", () => {
-    const s = (segments: string[]) => g({ hasSession: false, profile: undefined, segments });
+    const s = (segments: string[]) =>
+      g({ hasSession: false, profile: undefined, segments });
     it("kirish ekrani va ommaviy marshrutlar ochiq", () => {
       expect(s(["(auth)", "login"])).toBeNull();
       expect(s(["passenger"])).toBeNull();
@@ -46,7 +49,9 @@ describe("getGuardRedirect", () => {
       expect(s(["passenger", "booking"])).toBe(LOGIN_ROUTE);
       expect(s(["driver"])).toBe(LOGIN_ROUTE);
       expect(s(["(onboarding)", "role"])).toBe(LOGIN_ROUTE);
-      expect(s([])).toBe(LOGIN_ROUTE);
+    });
+    it("bosh sahifa ('/') yo'nalish tanlashga olib boradi", () => {
+      expect(s([])).toBe(PASSENGER_HOME);
     });
   });
 
@@ -81,17 +86,23 @@ describe("getGuardRedirect", () => {
       expect(g({ segments: [] })).toBe(PASSENGER_HOME);
     });
     it("redirectTo bo'lsa, shu yo'lga qaytariladi", () => {
-      expect(g({ segments: ["(auth)", "otp"], redirectTo: "/passenger/book/x?routeId=y" })).toBe(
-        "/passenger/book/x?routeId=y",
-      );
+      expect(
+        g({
+          segments: ["(auth)", "otp"],
+          redirectTo: "/passenger/book/x?routeId=y",
+        }),
+      ).toBe("/passenger/book/x?routeId=y");
     });
     it("redirectTo bo'lsa ham, passenger bo'limida bo'lsa joyida qoladi", () => {
-      expect(g({ segments: ["passenger"], redirectTo: "/passenger/booking" })).toBeNull();
+      expect(
+        g({ segments: ["passenger"], redirectTo: "/passenger/booking" }),
+      ).toBeNull();
     });
   });
 
   describe("driver", () => {
-    const s = (segments: string[]) => g({ profile: { role: "driver" }, segments });
+    const s = (segments: string[]) =>
+      g({ profile: { role: "driver" }, segments });
     it("/driver ichida qoladi", () => {
       expect(s(["driver", "queue"])).toBeNull();
     });
@@ -128,7 +139,9 @@ describe("getDriverRedirect", () => {
   it("approved: /driver va ichki sahifalar ochiq; register/status yopiq", () => {
     expect(getDriverRedirect("/driver", mk("approved"))).toBeNull();
     expect(getDriverRedirect("/driver/queue", mk("approved"))).toBeNull();
-    expect(getDriverRedirect("/driver/register", mk("approved"))).toBe("/driver");
+    expect(getDriverRedirect("/driver/register", mk("approved"))).toBe(
+      "/driver",
+    );
     expect(getDriverRedirect("/driver/status", mk("approved"))).toBe("/driver");
     expect(getDriverRedirect("/", mk("approved"))).toBe("/driver");
   });
@@ -137,6 +150,8 @@ describe("getDriverRedirect", () => {
     expect(getDriverRedirect("/driver/status", mk(st))).toBeNull();
     expect(getDriverRedirect("/driver", mk(st))).toBe("/driver/status");
     expect(getDriverRedirect("/driver/queue", mk(st))).toBe("/driver/status");
-    expect(getDriverRedirect("/driver/register", mk(st))).toBe("/driver/status");
+    expect(getDriverRedirect("/driver/register", mk(st))).toBe(
+      "/driver/status",
+    );
   });
 });
