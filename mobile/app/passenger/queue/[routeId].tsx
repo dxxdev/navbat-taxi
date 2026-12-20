@@ -1,31 +1,50 @@
 import { Href, useLocalSearchParams, useRouter } from "expo-router";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   FlatList,
   Linking,
   RefreshControl,
+  ScrollView,
   StyleSheet,
+  Text,
   View,
 } from "react-native";
-import {
-  ActivityIndicator,
-  Button,
-  IconButton,
-  Snackbar,
-  Text,
-} from "react-native-paper";
+import { Snackbar } from "react-native-paper";
+import { SafeAreaView } from "react-native-safe-area-context";
 
-import { ScreenContainer } from "@/components/ScreenContainer";
+import { AppBar } from "@/components/AppBar";
+import { ListIcon, WarningOutline } from "@/components/icons";
+import { Button } from "@/components/ui/Button";
 import { useSession } from "@/core/auth";
-import { useRouteInfo } from "@/data/catalog";
-import { queryErrorText, useRouteQueue } from "@/data/passenger";
-import { strings } from "@/l10n/strings";
-import { QueueCard } from "@/features/passenger/QueueCard";
-import { LiveDot } from "@/components/LiveDot";
-import { useRouteQueueRealtime } from "@/core/realtime";
+import { formatUpdatedAt } from "@/core/dateTime";
 import { toTelUrl } from "@/core/phone";
+import { useRouteQueueRealtime } from "@/core/realtime";
+import { colors, fontFamily, spacing } from "@/core/tokens";
+import { useRouteInfo } from "@/data/catalog";
+import {
+  queryErrorText,
+  useRouteQueue,
+  type QueueItem,
+} from "@/data/passenger";
+import { useQueueCache } from "@/data/queueCache";
+import { QueueCard } from "@/features/passenger/QueueCard";
+import { QueueHero } from "@/features/passenger/QueueHero";
+import {
+  QueueLoadingCard,
+  QueueSkeleton,
+  QueueStateCard,
+  StaleNotice,
+} from "@/features/passenger/QueueStates";
+import { strings } from "@/l10n/strings";
 
-const s = strings.passenger;
+const q = strings.queue;
+const NOTE_MS = 3000; // "ko'rish joyingiz saqlandi" xabari ko'rinish vaqti
+
+type Range = { first: number; last: number };
+
+// Modul darajasidagi doimiy: har renderda yangi obyekt yaratilmaydi (FlatList buni o'zgartirishga ruxsat bermaydi)
+type ViewableInfo = { viewableItems: { item: unknown }[] };
+const VIEWABILITY_CONFIG = { itemVisiblePercentThreshold: 10 };
 
 export default function RouteQueueScreen() {
   const router = useRouter();
@@ -34,30 +53,62 @@ export default function RouteQueueScreen() {
 
   const route = useRouteInfo(routeId);
   const queue = useRouteQueue(routeId);
-  const live = useRouteQueueRealtime(routeId);
+  useRouteQueueRealtime(routeId); // signal kelganda ro'yxat o'zi yangilanadi
+  const cached = useQueueCache(routeId, queue.data);
+  const { refetch } = queue;
 
-  const [snack, setSnack] = useState<string | null>(null);
   const [refreshing, setRefreshing] = useState(false);
+  const [note, setNote] = useState(false);
+  const [range, setRange] = useState<Range | null>(null);
+  const [snack, setSnack] = useState<string | null>(null);
+  const noteTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  // "Yangilandi: X soniya oldin": har soniyada qayta hisoblanadi
-  const [now, setNow] = useState(() => Date.now());
-  useEffect(() => {
-    const id = setInterval(() => setNow(Date.now()), 1000);
-    return () => clearInterval(id);
+  useEffect(
+    () => () => {
+      if (noteTimer.current) clearTimeout(noteTimer.current);
+    },
+    [],
+  );
+
+  // ---- Qaysi ma'lumot ko'rsatiladi ----
+  // So'nggi so'rov xato bersa: avval react-query'dagi eski ma'lumot, bo'lmasa saqlangan nusxa
+  const data = queue.data ?? (queue.isError ? cached : null);
+  const stale = queue.isError && !!data;
+  const failedNoData = queue.isError && !data;
+  const loading = !data && !queue.isError;
+  const items = data?.items ?? [];
+  const total = items.length;
+  const empty = !!data && !stale && total === 0;
+
+  // ---- Ekrandagi ko'rinadigan oraliq (sarlavha va pastki panel uchun) ----
+  const onViewableItemsChanged = useCallback(
+    ({ viewableItems }: ViewableInfo) => {
+      const pos = viewableItems.map(
+        (v) => (v.item as QueueItem).queue_position,
+      );
+      setRange(
+        pos.length ? { first: Math.min(...pos), last: Math.max(...pos) } : null,
+      );
+    },
+    [],
+  );
+
+  const flashNote = useCallback(() => {
+    setNote(true);
+    if (noteTimer.current) clearTimeout(noteTimer.current);
+    noteTimer.current = setTimeout(() => setNote(false), NOTE_MS);
   }, []);
-  const secondsAgo = queue.dataUpdatedAt
-    ? Math.max(0, Math.floor((now - queue.dataUpdatedAt) / 1000))
-    : 0;
 
-  // Pull-to-refresh: avtomatik so'rov (15 s) belgini miltillatmasligi uchun alohida holat
-  const onRefresh = async () => {
+  const onRefresh = useCallback(async () => {
     setRefreshing(true);
     try {
-      await queue.refetch();
+      // Ro'yxat qayta chizilganda FlatList scroll joyini saqlaydi (keyExtractor = entry_id)
+      const result = await refetch();
+      if (result.status === "success") flashNote();
     } finally {
       setRefreshing(false);
     }
-  };
+  }, [refetch, flashNote]);
 
   const goBack = () => {
     if (router.canGoBack()) router.back();
@@ -77,67 +128,107 @@ export default function RouteQueueScreen() {
   const onCall = async (phone: string) => {
     try {
       // Web'da canOpenURL ishonchsiz, shuning uchun to'g'ridan-to'g'ri ochamiz
-       await Linking.openURL(toTelUrl(phone));
+      await Linking.openURL(toTelUrl(phone));
     } catch {
-      setSnack(`${s.callFailed} ${phone}`);
+      setSnack(`${strings.passenger.callFailed} ${phone}`);
     }
   };
 
-  const station = route.data?.stations;
-  const title = route.data
-    ? `${station?.name ?? ""} → ${route.data.destination_name}`
-    : " ";
+  // ---- Sarlavha matnlari ----
+  const hero = useMemo(() => {
+    const st = route.data?.stations;
+    const meta = data
+      ? q.updatedAt(formatUpdatedAt(data.updated_at))
+      : failedNoData
+        ? q.fetchFailed
+        : q.neverUpdated;
+    return {
+      station: st?.name ?? "",
+      origin: st?.cities?.name_uz,
+      destination: route.data?.destination_name ?? "",
+      meta,
+    };
+  }, [route.data, data, failedNoData]);
 
-  const header = (
-    <View style={styles.header}>
-      <View style={styles.titleRow}>
-        <IconButton
-          icon="arrow-left"
-          accessibilityLabel={s.back}
-          onPress={goBack}
-        />
-        <Text variant="titleLarge" style={styles.flex}>
-          {title}
-        </Text>
-      </View>
-      {queue.data ? (
-        <View style={styles.updatedRow}>
-          <Text variant="bodyMedium">{s.queueUpdated(secondsAgo)}</Text>
-          <LiveDot connected={live.connected} />
-        </View>
-      ) : null}
-    </View>
-  );
+  let subtitle: string;
+  if (loading) subtitle = q.loadingSubtitle;
+  else if (failedNoData) subtitle = q.errorSubtitle;
+  else if (total === 0) subtitle = q.countTotal(0);
+  else if (range && (range.first > 1 || range.last < total)) {
+    subtitle = q.countRange(range.first, Math.min(range.last, total), total);
+  } else subtitle = q.countInOrder(total);
 
-  let body;
-  if (queue.isLoading) {
-    body = <ActivityIndicator size="large" style={styles.loader} />;
-  } else if (queue.isError && !queue.data) {
+  // ---- Pastki panel matni (ro'yxat holatida) ----
+  let footerText: { text: string; accent: boolean } | null = null;
+  if (data && total > 0) {
+    if (stale) footerText = { text: q.staleFooter, accent: false };
+    else if (note) footerText = { text: q.refreshedKeepPlace, accent: true };
+    else if (range && range.first > 1) {
+      footerText = {
+        text:
+          range.last >= total
+            ? q.listEnd(total)
+            : q.viewing(String(range.first).padStart(2, "0")),
+        accent: false,
+      };
+    }
+  }
+
+  const showHeaderButton = !loading && !failedNoData && !empty;
+
+  // ---- Tana ----
+  let body: React.ReactNode;
+  if (loading) {
     body = (
-      <View style={styles.center}>
-        <Text variant="bodyLarge">{queryErrorText(queue.error)}</Text>
-        <Button
-          mode="contained"
-          contentStyle={styles.btn}
-          onPress={() => void queue.refetch()}
-        >
-          {strings.common.retry}
-        </Button>
-      </View>
+      <ScrollView contentContainerStyle={styles.pad}>
+        <QueueLoadingCard text={q.loadingList} />
+        <QueueSkeleton count={2} />
+      </ScrollView>
+    );
+  } else if (failedNoData) {
+    const offline =
+      queue.error instanceof Error &&
+      queue.error.message === strings.errors.NETWORK;
+    body = (
+      <ScrollView contentContainerStyle={styles.pad}>
+        <QueueStateCard
+          tone="error"
+          icon={<WarningOutline width={22} height={20} color={colors.error} />}
+          title={offline ? q.offlineTitle : q.errorTitle}
+          text={offline ? q.offlineText : queryErrorText(queue.error)}
+        />
+      </ScrollView>
+    );
+  } else if (empty) {
+    body = (
+      <ScrollView contentContainerStyle={styles.pad}>
+        <QueueStateCard
+          tone="neutral"
+          icon={<ListIcon width={22} height={18} color={colors.primary} />}
+          title={q.emptyTitle}
+          text={q.emptyText}
+          actionLabel={q.otherRoute}
+          onAction={() => router.replace("/passenger")}
+        />
+      </ScrollView>
     );
   } else {
     body = (
       <FlatList
-        data={queue.data?.items ?? []}
+        data={items}
         keyExtractor={(i) => i.entry_id}
         renderItem={({ item }) => (
-          <QueueCard item={item} onBook={onBook} onCall={onCall} />
+          <QueueCard
+            item={item}
+            stale={stale}
+            onBook={onBook}
+            onCall={onCall}
+          />
         )}
-        ListEmptyComponent={
-          <Text variant="bodyLarge" style={styles.empty}>
-            {s.queueEmpty}
-          </Text>
-        }
+        ItemSeparatorComponent={Separator}
+        contentContainerStyle={styles.pad}
+        viewabilityConfig={VIEWABILITY_CONFIG}
+        onViewableItemsChanged={onViewableItemsChanged}
         refreshControl={
           <RefreshControl refreshing={refreshing} onRefresh={onRefresh} />
         }
@@ -146,9 +237,64 @@ export default function RouteQueueScreen() {
   }
 
   return (
-    <ScreenContainer>
-      {header}
-      <View style={styles.flex}>{body}</View>
+    <SafeAreaView style={styles.safe}>
+      {/* Web'da kontent kengligi 600 px bilan cheklanadi va markazlanadi */}
+      <View style={styles.column}>
+        <View style={styles.appBar}>
+          <AppBar title={q.screenTitle} onBack={goBack} />
+        </View>
+
+        <View style={styles.top}>
+          <QueueHero {...hero} />
+          {stale ? (
+            <StaleNotice title={q.staleTitle} text={q.staleText} />
+          ) : null}
+          <View style={styles.sectionRow}>
+            <View style={styles.sectionText}>
+              <Text style={styles.sectionTitle}>{q.listTitle}</Text>
+              <Text style={styles.sectionSubtitle}>{subtitle}</Text>
+            </View>
+            {showHeaderButton ? (
+              <Button
+                variant="outlined"
+                size="large"
+                loading={refreshing}
+                onPress={onRefresh}
+              >
+                {stale ? q.retry : q.refresh}
+              </Button>
+            ) : null}
+          </View>
+        </View>
+
+        <View style={styles.flex}>{body}</View>
+
+        {failedNoData || empty ? (
+          <View style={styles.footerAction}>
+            <Button
+              variant="primary"
+              size="large"
+              fullWidth
+              loading={refreshing}
+              onPress={onRefresh}
+            >
+              {failedNoData ? q.retry : q.refreshQueue}
+            </Button>
+          </View>
+        ) : footerText ? (
+          <View style={styles.footerInfo} accessibilityLiveRegion="polite">
+            <Text
+              style={[
+                styles.footerText,
+                footerText.accent && { color: colors.primary },
+              ]}
+            >
+              {footerText.text}
+            </Text>
+          </View>
+        ) : null}
+      </View>
+
       <Snackbar
         visible={snack !== null}
         onDismiss={() => setSnack(null)}
@@ -156,22 +302,64 @@ export default function RouteQueueScreen() {
       >
         {snack ?? ""}
       </Snackbar>
-    </ScreenContainer>
+    </SafeAreaView>
   );
+}
+
+function Separator() {
+  return <View style={{ height: spacing.md }} />;
 }
 
 const styles = StyleSheet.create({
   flex: { flex: 1 },
-  header: { gap: 4, marginBottom: 12 },
-  titleRow: { flexDirection: "row", alignItems: "center", gap: 4 },
-  updatedRow: {
+  safe: { flex: 1, backgroundColor: colors.canvas },
+  column: {
+    flex: 1,
+    width: "100%",
+    maxWidth: 600,
+    alignSelf: "center",
+    backgroundColor: colors.canvas,
+  },
+  appBar: { paddingHorizontal: spacing.md, backgroundColor: colors.surface },
+  top: { padding: spacing.md, gap: spacing.md },
+  sectionRow: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 12,
-    marginLeft: 12,
+    justifyContent: "space-between",
+    gap: spacing.md,
   },
-  loader: { marginTop: 48 },
-  center: { gap: 16, paddingVertical: 32 },
-  empty: { textAlign: "center", marginTop: 32 },
-  btn: { height: 52 },
+  sectionText: { flex: 1 },
+  sectionTitle: {
+    fontFamily: fontFamily.bold,
+    fontSize: 28,
+    lineHeight: 36,
+    letterSpacing: -0.4,
+    color: colors.ink,
+  },
+  sectionSubtitle: {
+    fontFamily: fontFamily.regular,
+    fontSize: 16,
+    lineHeight: 24,
+    color: colors.muted,
+  },
+  pad: {
+    paddingHorizontal: spacing.md,
+    paddingBottom: spacing.lg,
+    gap: spacing.md,
+  },
+  footerInfo: {
+    minHeight: 52,
+    alignItems: "center",
+    justifyContent: "center",
+    paddingHorizontal: spacing.md,
+    backgroundColor: colors.surface,
+  },
+  footerText: {
+    fontFamily: fontFamily.medium,
+    fontSize: 16,
+    lineHeight: 24,
+    color: colors.muted,
+    textAlign: "center",
+  },
+  footerAction: { padding: spacing.md, backgroundColor: colors.surface },
 });

@@ -5,3 +5,5 @@ export { CheckMark } from "./CheckMark";
 export { WarningOutline } from "./WarningOutline";
 export { ChevronDown } from "./ChevronDown";
 export { ClockIcon } from "./ClockIcon";
+export { RouteIcon } from "./RouteIcon";
+export { ArrowRightIcon } from "./ArrowRightIcon";

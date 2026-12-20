@@ -17,7 +17,7 @@ export function Screen({ children }: { children: ReactNode }) {
         keyboardShouldPersistTaps="handled"
         contentContainerStyle={[
           styles.content,
-          { paddingTop: insets.top + 24, paddingBottom: insets.bottom + 24 },
+          { paddingTop: insets.top + 0, paddingBottom: insets.bottom + 0 },
         ]}
       >
         <View style={styles.inner}>{children}</View>
@@ -28,6 +28,6 @@ export function Screen({ children }: { children: ReactNode }) {
 
 const styles = StyleSheet.create({
   root: { flex: 1 },
-  content: { flexGrow: 1, alignItems: "center", paddingHorizontal: 24 },
+  content: { flexGrow: 1, alignItems: "center", paddingHorizontal: 0 },
   inner: { width: "100%", maxWidth: 600, flexGrow: 1, gap: 16 },
 });
