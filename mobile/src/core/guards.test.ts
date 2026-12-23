@@ -26,6 +26,11 @@ describe("isPublicRoute", () => {
     expect(isPublicRoute(["passenger", "booking"])).toBe(false);
     expect(isPublicRoute(["driver"])).toBe(false);
     expect(isPublicRoute([])).toBe(false);
+    expect(isPublicRoute(["passenger", "car", "[entryId]"])).toBe(true);
+    expect(isPublicRoute(["passenger", "car", "[entryId]", "gate"])).toBe(true);
+    expect(isPublicRoute(["passenger", "book", "[entryId]", "confirm"])).toBe(
+      false,
+    );
   });
 });
 

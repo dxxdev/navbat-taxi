@@ -22,3 +22,11 @@ export function formatUpdatedAt(iso: string, now: Date = new Date()): string {
   if (diffDays === 1) return `${strings.queue.yesterday}, ${clock}`;
   return `${pad(shifted.getUTCDate())}.${pad(shifted.getUTCMonth() + 1)}, ${clock}`;
 }
+
+/** UTC ISO -> "10:12" (Asia/Tashkent) */
+export function formatClock(iso: string): string {
+  const t = Date.parse(iso);
+  if (Number.isNaN(t)) return "";
+  const d = new Date(t + TASHKENT_OFFSET_MS);
+  return `${pad(d.getUTCHours())}:${pad(d.getUTCMinutes())}`;
+}

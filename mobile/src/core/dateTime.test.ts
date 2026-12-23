@@ -1,4 +1,4 @@
-import { formatUpdatedAt } from "@/core/dateTime";
+import { formatClock, formatUpdatedAt } from "@/core/dateTime";
 
 // 2026-12-18 10:00 UTC = 15:00 Toshkent
 const NOW = new Date("2026-12-18T10:00:00.000Z");
@@ -19,5 +19,14 @@ describe("formatUpdatedAt", () => {
   });
   it("noto'g'ri qiymat", () => {
     expect(formatUpdatedAt("xato", NOW)).toBe("");
+  });
+});
+
+describe("formatClock", () => {
+  it("Toshkent vaqti", () => {
+    expect(formatClock("2026-12-18T05:12:00.000Z")).toBe("10:12");
+  });
+  it("noto'g'ri qiymat", () => {
+    expect(formatClock("xato")).toBe("");
   });
 });

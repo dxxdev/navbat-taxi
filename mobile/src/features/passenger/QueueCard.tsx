@@ -1,19 +1,14 @@
-import { StyleSheet, Text, View } from "react-native";
+import { Pressable, StyleSheet, Text, View } from "react-native";
 
 import { Button } from "@/components/ui/Button";
 import { formatSom } from "@/core/format";
 import { colors, fontFamily, radius, spacing } from "@/core/tokens";
-import type { QueueItem, QueueStatus } from "@/data/passenger";
+import type { QueueItem } from "@/data/passenger";
 import { strings } from "@/l10n/strings";
 
-const q = strings.queue;
+import { StatusPill, statusLabel } from "./StatusPill";
 
-// Holat belgisi: fon, matn va nuqta rangi
-const PILLS: Record<QueueStatus, { label: string; bg: string; fg: string }> = {
-  boarding: { label: q.statusBoarding, bg: colors.successBg, fg: colors.success },
-  waiting: { label: q.statusWaiting, bg: colors.tint, fg: colors.primary },
-  full: { label: q.statusFull, bg: colors.disabled, fg: colors.disabledInk },
-};
+const q = strings.queue;
 
 type Props = {
   item: QueueItem;
@@ -21,27 +16,33 @@ type Props = {
   stale?: boolean;
   onBook: (entryId: string) => void;
   onCall: (phone: string) => void;
+  /** Kartani bosganda mashina tafsilotini ochadi */
+  onOpen?: (entryId: string) => void;
 };
 
-export function QueueCard({ item, stale = false, onBook, onCall }: Props) {
+export function QueueCard({
+  item,
+  stale = false,
+  onBook,
+  onCall,
+  onOpen,
+}: Props) {
   const noSeats = item.seats.free <= 0;
   const phone = item.driver.phone;
-  const pill = PILLS[item.status];
   const position = String(item.queue_position).padStart(2, "0");
 
   return (
-    <View
+    <Pressable
+      onPress={onOpen ? () => onOpen(item.entry_id) : undefined}
+      accessibilityRole={onOpen ? "button" : undefined}
+      accessibilityLabel={`${position}. ${item.vehicle.model}, ${item.vehicle.color}. ${statusLabel(item.status)}`}
       style={styles.card}
-      accessibilityLabel={`${position}. ${item.vehicle.model}, ${item.vehicle.color}. ${pill.label}`}
     >
       <View style={styles.topRow}>
         <View style={styles.position}>
           <Text style={styles.positionText}>{position}</Text>
         </View>
-        <View style={[styles.pill, { backgroundColor: pill.bg }]}>
-          <View style={[styles.dot, { backgroundColor: pill.fg }]} />
-          <Text style={[styles.pillText, { color: pill.fg }]}>{pill.label}</Text>
-        </View>
+        <StatusPill status={item.status} />
       </View>
 
       <View style={styles.titleRow}>
@@ -52,7 +53,9 @@ export function QueueCard({ item, stale = false, onBook, onCall }: Props) {
           <Text style={styles.color}>{item.vehicle.color}</Text>
         </View>
         <View style={styles.plate}>
-          <Text style={styles.plateText}>{item.vehicle.plate_number ?? "—"}</Text>
+          <Text style={styles.plateText}>
+            {item.vehicle.plate_number ?? "—"}
+          </Text>
         </View>
       </View>
 
@@ -72,7 +75,13 @@ export function QueueCard({ item, stale = false, onBook, onCall }: Props) {
       <View style={styles.actions}>
         {phone ? (
           <View style={styles.flex}>
-            <Button variant="outlined" size="large" fullWidth disabled={stale} onPress={() => onCall(phone)}>
+            <Button
+              variant="outlined"
+              size="large"
+              fullWidth
+              disabled={stale}
+              onPress={() => onCall(phone)}
+            >
               {q.call}
             </Button>
           </View>
@@ -89,7 +98,7 @@ export function QueueCard({ item, stale = false, onBook, onCall }: Props) {
           </Button>
         </View>
       </View>
-    </View>
+    </Pressable>
   );
 }
 
@@ -103,7 +112,11 @@ const styles = StyleSheet.create({
     padding: spacing.md,
     gap: spacing.md,
   },
-  topRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
+  topRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+  },
   position: {
     minWidth: 64,
     alignItems: "center",
@@ -112,21 +125,32 @@ const styles = StyleSheet.create({
     borderRadius: radius.md,
     backgroundColor: colors.tint,
   },
-  positionText: { fontFamily: fontFamily.semiBold, fontSize: 20, lineHeight: 28, color: colors.primary },
-  pill: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: spacing.sm,
-    paddingVertical: spacing.sm,
-    paddingHorizontal: spacing.md - 2,
-    borderRadius: radius.full,
+  positionText: {
+    fontFamily: fontFamily.semiBold,
+    fontSize: 20,
+    lineHeight: 28,
+    color: colors.primary,
   },
-  dot: { width: 10, height: 10, borderRadius: 5 },
-  pillText: { fontFamily: fontFamily.semiBold, fontSize: 16, lineHeight: 24 },
-  titleRow: { flexDirection: "row", alignItems: "flex-start", justifyContent: "space-between", gap: spacing.sm + 4 },
+  titleRow: {
+    flexDirection: "row",
+    alignItems: "flex-start",
+    justifyContent: "space-between",
+    gap: spacing.sm + 4,
+  },
   titleCol: { flex: 1 },
-  model: { fontFamily: fontFamily.bold, fontSize: 28, lineHeight: 36, letterSpacing: -0.4, color: colors.ink },
-  color: { fontFamily: fontFamily.regular, fontSize: 16, lineHeight: 24, color: colors.muted },
+  model: {
+    fontFamily: fontFamily.bold,
+    fontSize: 28,
+    lineHeight: 36,
+    letterSpacing: -0.4,
+    color: colors.ink,
+  },
+  color: {
+    fontFamily: fontFamily.regular,
+    fontSize: 16,
+    lineHeight: 24,
+    color: colors.muted,
+  },
   plate: {
     paddingVertical: spacing.sm,
     paddingHorizontal: spacing.md - 2,
@@ -135,7 +159,12 @@ const styles = StyleSheet.create({
     borderColor: colors.divider,
     backgroundColor: colors.canvas,
   },
-  plateText: { fontFamily: fontFamily.medium, fontSize: 18, lineHeight: 26, color: colors.ink },
+  plateText: {
+    fontFamily: fontFamily.medium,
+    fontSize: 18,
+    lineHeight: 26,
+    color: colors.ink,
+  },
   stats: {
     flexDirection: "row",
     justifyContent: "space-between",
@@ -146,7 +175,17 @@ const styles = StyleSheet.create({
   },
   statCol: { gap: 2 },
   statRight: { alignItems: "flex-end" },
-  statLabel: { fontFamily: fontFamily.regular, fontSize: 16, lineHeight: 24, color: colors.muted },
-  statValue: { fontFamily: fontFamily.semiBold, fontSize: 24, lineHeight: 32, color: colors.ink },
-  actions: { flexDirection: "row", gap: spacing.sm + 4 },
+  statLabel: {
+    fontFamily: fontFamily.regular,
+    fontSize: 16,
+    lineHeight: 24,
+    color: colors.muted,
+  },
+  statValue: {
+    fontFamily: fontFamily.semiBold,
+    fontSize: 24,
+    lineHeight: 32,
+    color: colors.ink,
+  },
+  actions: { flexDirection: "row", gap: spacing.sm + 12 - 12 + 4 },
 });

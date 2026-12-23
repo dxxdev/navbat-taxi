@@ -22,7 +22,7 @@ export type GuardInput = {
 export function isPublicRoute(segments: string[]): boolean {
   if (segments[0] !== "passenger") return false;
   if (segments.length === 1) return true; // /passenger
-  return segments[1] === "queue"; // /passenger/queue/[routeId]
+  return segments[1] === "queue" || segments[1] === "car";
 }
 
 // null = joyida qol, aks holda shu yo'lga o'tkaz

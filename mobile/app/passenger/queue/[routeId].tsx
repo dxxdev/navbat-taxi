@@ -116,14 +116,16 @@ export default function RouteQueueScreen() {
   };
 
   const onBook = (entryId: string) => {
-    const target = `/passenger/book/${entryId}?routeId=${routeId}`;
     if (!session) {
-      // Kirgach shu band qilish ekraniga qaytariladi (guards.ts + core/redirect.ts)
-      router.push({ pathname: "/login", params: { redirectTo: target } });
+      // Kirmagan yo'lovchiga avval mashina va "kiring" ekrani ko'rsatiladi
+      router.push(`/passenger/car/${entryId}/gate?routeId=${routeId}` as Href);
       return;
     }
-    router.push(target as Href);
+    router.push(`/passenger/book/${entryId}?routeId=${routeId}` as Href);
   };
+
+  const onOpen = (entryId: string) =>
+    router.push(`/passenger/car/${entryId}?routeId=${routeId}` as Href);
 
   const onCall = async (phone: string) => {
     try {
@@ -223,6 +225,7 @@ export default function RouteQueueScreen() {
             stale={stale}
             onBook={onBook}
             onCall={onCall}
+            onOpen={onOpen}
           />
         )}
         ItemSeparatorComponent={Separator}
