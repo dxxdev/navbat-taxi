@@ -1,22 +1,19 @@
 import Svg, { Path } from "react-native-svg";
 
-type Props = {
-  width?: number;
-  height?: number;
-  color?: string;
-};
+import { colors } from "@/core/tokens";
 
-export function CheckMark({
-  width = 14,
-  height = 10,
-  color = "#17633B",
-}: Props) {
+import { resolveIconSize, type IconProps } from "./types";
+
+const VIEW_BOX = { width: 14, height: 10 };
+
+export function CheckMark({ size, width, height, color = colors.success, strokeWidth = 1.66667 }: IconProps) {
+  const dims = resolveIconSize(VIEW_BOX, { size, width, height });
   return (
-    <Svg width={width} height={height} viewBox="0 0 14 10" fill="none">
+    <Svg width={dims.width} height={dims.height} viewBox="0 0 14 10" fill="none">
       <Path
         d="M0.833374 5.83325L4.16671 9.16659L12.5 0.833252"
         stroke={color}
-        strokeWidth={1.66667}
+        strokeWidth={strokeWidth}
         strokeLinecap="round"
         strokeLinejoin="round"
       />
