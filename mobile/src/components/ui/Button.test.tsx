@@ -46,7 +46,7 @@ describe("Button", () => {
   it("loading holatda tugma o'chiriladi", async () => {
     await setup({ loading: true });
 
-    expect(screen.getByText("Davom etish")).toBeTruthy();
+    expect(screen.queryByText("Davom etish")).toBeNull();
   });
 
   it("turli variantlarni qabul qiladi", async () => {

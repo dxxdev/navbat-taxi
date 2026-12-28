@@ -4,6 +4,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
+export PATH="$HOME/.deno/bin:$USERPROFILE/.deno/bin:$PATH"
 SUPA="${SUPABASE_CMD:-npx supabase}"
 export SUPABASE_AUTH_SMS_TWILIO_AUTH_TOKEN="${SUPABASE_AUTH_SMS_TWILIO_AUTH_TOKEN:-local-dummy-token}"
 

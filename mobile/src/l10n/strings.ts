@@ -14,24 +14,21 @@ export const strings = {
   auth: {
     loginHeading: "Hisobga kiring",
     loginDescription: "Taksida joy band qilish uchun hisobingizga kiring.",
-
     passengerAccount: "YO‘LOVCHI HISOBI",
-
-    usernamePlaceholder: "Nomni kiriting",
     passwordPlaceholder: "Parolni kiriting",
-
     noAccountQuestion: "Hisobingiz yo‘qmi?",
     registerLink: "Ro‘yxatdan o‘tish",
-
     queueOpenTitle: "Navbat ochiq",
     queueOpenDescription: "Navbatni hisobga kirmasdan ham ko‘rishingiz mumkin.",
-
     back: "Orqaga",
-
     loginTitle: "Kirish",
     registerTitle: "Ro'yxatdan o'tish",
     phoneLabel: "Telefon raqami",
     phonePrefix: "+998",
+    phonePlaceholder: "90 123 45 67",
+    phoneInvalid: "Telefon raqamini to'liq kiriting",
+    phonePick: "Telefondagi raqamni tanlash",
+    phoneNotUz: "Faqat O'zbekiston raqami (+998) qabul qilinadi",
     passwordLabel: "Parol",
     passwordConfirmLabel: "Parolni tasdiqlang",
     passwordHint: (n: number) => `Kamida ${n} ta belgi`,
@@ -42,11 +39,7 @@ export const strings = {
     noAccount: "Akkauntingiz yo'qmi? Ro'yxatdan o'tish",
     confirmationsOn:
       "Server telefon tasdiqlashni talab qilmoqda. Supabase sozlamasida 'phone confirmations' ni o'chiring",
-    registerHint: "Username va parol o'ylab toping",
-    usernameLabel: "Username",
-    usernameHelper: "3–20 belgi: kichik lotin harflari, raqamlar va _",
-    usernameInvalid:
-      "Username 3–20 belgi bo'lib, faqat a–z, 0–9 va _ dan iborat bo'lsin",
+    registerHint: "Telefon raqamingiz va parol kiriting",
     passwordHelper: "Kamida 8 ta belgi",
     passwordTooShort: "Parol kamida 8 ta belgidan iborat bo'lsin",
     confirmPasswordLabel: "Parolni tasdiqlang",
@@ -316,7 +309,7 @@ export const strings = {
     backToPublish: "E'lon qilish",
     tripClosed: "Reys yopildi",
   },
-    // 22-qism: band qilish oqimi (tafsilot, kirish, tanlov, tasdiq, yakun)
+  // 22-qism: band qilish oqimi (tafsilot, kirish, tanlov, tasdiq, yakun)
   flow: {
     // Mashina tafsiloti
     carTitle: "Mashina tafsiloti",
@@ -342,11 +335,15 @@ export const strings = {
     // Tanlov
     bookTitle: "Band qilish",
     seatsCount: "O‘rindiqlar soni",
-    seatsOf: (free: number, total: number) => `${free} ta bo‘sh / ${total} ta jami`,
+    seatsOf: (free: number, total: number) =>
+      `${free} ta bo‘sh / ${total} ta jami`,
     waitTitle: "Kutish vaqti · daqiqa",
-    waitOnly: (pos: number, min: number) => `${pos}-o‘rin: faqat ${min} daqiqa.`,
-    waitUpTo: (pos: number, min: number) => `${pos}-o‘rin: ko‘pi bilan ${min} daqiqa.`,
-    waitUnlock: (min: number, pos: number) => `${min} daqiqa ${pos}-o‘rindan boshlab mavjud.`,
+    waitOnly: (pos: number, min: number) =>
+      `${pos}-o‘rin: faqat ${min} daqiqa.`,
+    waitUpTo: (pos: number, min: number) =>
+      `${pos}-o‘rin: ko‘pi bilan ${min} daqiqa.`,
+    waitUnlock: (min: number, pos: number) =>
+      `${min} daqiqa ${pos}-o‘rindan boshlab mavjud.`,
     testWaitsHint: "1 va 5 daqiqa faqat sinov uchun.",
     seatPrice: "Bir o‘rindiq narxi",
     total: (n: number) => `Jami · ${n} ta o‘rindiq`,
@@ -357,7 +354,8 @@ export const strings = {
     confirmTitle: "Bandlovni tasdiqlash",
     confirmKicker: "YAKUNIY QADAM",
     confirmHeading: "Tanlovni tekshiring",
-    confirmText: "Tasdiqlashdan oldin safar va to‘lov tafsilotlarini tekshiring.",
+    confirmText:
+      "Tasdiqlashdan oldin safar va to‘lov tafsilotlarini tekshiring.",
     boardingPlace: "Jo‘nash joyi",
     routeRow: "Yo‘nalish",
     seatsRow: "O‘rindiqlar",
@@ -372,7 +370,8 @@ export const strings = {
         ? `Siz ${chosen} ta o‘rindiq tanladingiz. Hozir faqat ${free} ta bo‘sh. Bandlov tasdiqlanmadi.`
         : `Siz ${chosen} ta o‘rindiq tanladingiz. Hozir bo‘sh joy qolmadi. Bandlov tasdiqlanmadi.`,
     nowFreeTotal: "Hozir bo‘sh / jami",
-    chooseFewer: (free: number) => `${free} ta o‘rindiq tanlang yoki boshqa mashinani ko‘ring.`,
+    chooseFewer: (free: number) =>
+      `${free} ta o‘rindiq tanlang yoki boshqa mashinani ko‘ring.`,
     chooseOther: "Boshqa mashinani ko‘ring.",
     changeSeats: "O‘rindiqlarni o‘zgartirish",
     otherCar: "Boshqa mashinani tanlash",
@@ -423,7 +422,7 @@ export const strings = {
       "Bu raqam allaqachon ro'yxatdan o'tgan. Kirish bo'limiga o'ting",
     WEAK_PASSWORD: "Parol juda oddiy. Kamida 8 ta belgi kiriting",
     USERNAME_TAKEN: "Bu username band. Boshqasini tanlang",
-    INVALID_CREDENTIALS: "Foydalanuvchi nomi yoki parol noto‘g‘ri.",
+    INVALID_CREDENTIALS: "Telefon raqami yoki parol noto‘g‘ri.",
     EMAIL_DOMAIN_REJECTED:
       "Server username domenini qabul qilmadi. Dasturchiga murojaat qiling",
   },

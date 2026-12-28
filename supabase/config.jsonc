@@ -308,26 +308,11 @@
     },
 
     "sms": {
-      // Telefon provayderi yoqilgan
-      "enabled": true,
-      // Telefon raqamni kod bilan tasdiqlash
+      "enable_signup": true,
+      // SMS tasdiqlash o'chiq
       "enable_confirmations": false,
       "template": "Your code is {{ .Code }}",
       "max_frequency": "5s",
-
-      // Sinov raqami (kalit: kod bilan, "+" belgisiz)
-      "test_otp": {
-        "998901234567": "123456",
-        "998123456789": "123456",
-        // Demo (docs/demo-script.md)
-        "998911000001": "123456",
-        "998911000002": "123456",
-        "998911000003": "123456",
-        "998911000004": "123456",
-      },
-
-      // Sinov raqamlar uchun ham provayder yoqilgan bo'lishi shart.
-      // Hujjatga ko'ra, placeholder qiymatlar yetarli.
       "twilio": {
         "enabled": true,
         "account_sid": "placeholder",

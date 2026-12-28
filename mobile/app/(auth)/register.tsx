@@ -1,27 +1,23 @@
-
 import { useRouter } from "expo-router";
 import { useState } from "react";
 import { Button, Text, TextInput } from "react-native-paper";
 
+import { PhoneField } from "@/components/PhoneField";
 import { Screen } from "@/components/Screen";
-import { Input } from "@/components/ui/Input";
 import { useSnackbar } from "@/components/SnackbarProvider";
+import { Input } from "@/components/ui/Input";
 import { getErrorCode } from "@/core/errors";
+import { MIN_PASSWORD_LENGTH } from "@/core/password";
+import { isCompletePhone, toE164 } from "@/core/phone";
 import { isPasswordPwned } from "@/core/pwned";
 import { supabase } from "@/core/supabase";
-import {
-  isValidUsername,
-  MIN_PASSWORD_LENGTH,
-  normalizeUsername,
-  usernameToEmail,
-} from "@/core/username";
 import { strings } from "@/l10n/strings";
 
 export default function RegisterScreen() {
   const router = useRouter();
-  const { showError } = useSnackbar();
+  const { showError, showMessage } = useSnackbar();
 
-  const [username, setUsername] = useState("");
+  const [phone, setPhone] = useState("");
   const [password, setPassword] = useState("");
   const [confirm, setConfirm] = useState("");
 
@@ -29,70 +25,45 @@ export default function RegisterScreen() {
   const [showConfirm, setShowConfirm] = useState(false);
   const [loading, setLoading] = useState(false);
 
-  const [usernameError, setUsernameError] = useState<string | null>(null);
+  const [phoneError, setPhoneError] = useState<string | null>(null);
   const [passwordError, setPasswordError] = useState<string | null>(null);
   const [confirmError, setConfirmError] = useState<string | null>(null);
 
   async function submit() {
     if (loading) return;
 
-    const name = normalizeUsername(username);
+    const phErr = isCompletePhone(phone) ? null : strings.auth.phoneInvalid;
+    const pErr = password.length >= MIN_PASSWORD_LENGTH ? null : strings.auth.passwordTooShort;
+    const cErr = password === confirm ? null : strings.auth.passwordsMismatch;
 
-    const uErr = isValidUsername(name)
-      ? null
-      : strings.auth.usernameInvalid;
-
-    const pErr =
-      password.length >= MIN_PASSWORD_LENGTH
-        ? null
-        : strings.auth.passwordTooShort;
-
-    const cErr =
-      password === confirm
-        ? null
-        : strings.auth.passwordsMismatch;
-
-    setUsernameError(uErr);
+    setPhoneError(phErr);
     setPasswordError(pErr);
     setConfirmError(cErr);
-
-    if (uErr || pErr || cErr) return;
+    if (phErr || pErr || cErr) return;
 
     setLoading(true);
-
     try {
       if (await isPasswordPwned(password)) {
         setPasswordError(strings.auth.passwordLeaked);
         return;
       }
 
-      const email = usernameToEmail(name);
-
       const { data, error } = await supabase.auth.signUp({
-        email,
+        phone: toE164(phone),
         password,
-        options: {
-          data: { username: name },
-        },
       });
 
       if (error) {
-        if (getErrorCode(error) === "USERNAME_TAKEN") {
-          setUsernameError(strings.errors.USERNAME_TAKEN);
+        if (getErrorCode(error) === "ALREADY_REGISTERED") {
+          setPhoneError(strings.errors.ALREADY_REGISTERED);
         } else {
           showError(error);
         }
         return;
       }
 
-      if (!data.session) {
-        const res = await supabase.auth.signInWithPassword({
-          email,
-          password,
-        });
-
-        if (res.error) showError(res.error);
-      }
+      // Sessiya kelmasa, serverda telefon tasdiqlash yoqilgan
+      if (!data.session) showMessage(strings.auth.confirmationsOn);
     } catch (e) {
       showError(e);
     } finally {
@@ -102,37 +73,21 @@ export default function RegisterScreen() {
 
   return (
     <Screen>
-      <Text variant="headlineLarge">
-        {strings.app.name}
-      </Text>
-
-      <Text variant="bodyMedium">
-        {strings.app.tagline}
-      </Text>
-
+      <Text variant="headlineLarge">{strings.app.name}</Text>
+      <Text variant="bodyMedium">{strings.app.tagline}</Text>
       <Text variant="titleLarge" style={{ marginTop: 24 }}>
         {strings.auth.registerTitle}
       </Text>
+      <Text variant="bodyMedium">{strings.auth.registerHint}</Text>
 
-      <Text variant="bodyMedium">
-        {strings.auth.registerHint}
-      </Text>
-
-      <Input
-        label={strings.auth.usernameLabel}
-        value={username}
-        onChangeText={(value) => {
-          setUsername(value.replace(/\s/g, ""));
-          setUsernameError(null);
+      <PhoneField
+        value={phone}
+        onChange={(digits) => {
+          setPhone(digits);
+          setPhoneError(null);
         }}
-        helperText={strings.auth.usernameHelper}
-        errorMessage={usernameError ?? undefined}
-        autoCapitalize="none"
-        autoCorrect={false}
-        autoComplete="username"
+        errorMessage={phoneError ?? undefined}
         editable={!loading}
-        autoFocus
-        returnKeyType="next"
       />
 
       <Input
@@ -153,7 +108,7 @@ export default function RegisterScreen() {
         right={
           <TextInput.Icon
             icon={showPassword ? "eye-off" : "eye"}
-            onPress={() => setShowPassword((value) => !value)}
+            onPress={() => setShowPassword((v) => !v)}
           />
         }
       />
@@ -175,7 +130,7 @@ export default function RegisterScreen() {
         right={
           <TextInput.Icon
             icon={showConfirm ? "eye-off" : "eye"}
-            onPress={() => setShowConfirm((value) => !value)}
+            onPress={() => setShowConfirm((v) => !v)}
           />
         }
       />
