@@ -2,23 +2,23 @@
 // Figma nomlari izohda ko'rsatilgan, kodda inglizcha identifikatorlar.
 
 export const colors = {
-  primary: "#006B56", // Rang/Primary
-  pressed: "#005442", // Rang/Pressed
-  tint: "#DDF3EB", // Rang/Tint (tanlangan holat foni)
-  signal: "#8EF0C7", // Rang/Signal (to'q fonda urg'u)
-  hero: "#102E26", // Rang/Hero (to'q sirt)
-  ink: "#142621", // Rang/Ink (asosiy matn)
-  muted: "#4F625A", // Rang/Muted (ikkilamchi matn)
-  canvas: "#F4F7F5", // Rang/Canvas (ekran foni)
-  surface: "#FFFFFF", // Rang/Surface
-  outline: "#778982", // Rang/Outline (boshqaruv chegarasi)
-  divider: "#D6E0DB", // Rang/Divider
-  disabled: "#E8EEEA", // Rang/Disabled
-  disabledInk: "#53675D", // Rang/DisabledInk
+  primary: "#2438C9", // Cobalt Blue
+  pressed: "#1B2A9E", // Pressed Cobalt
+  tint: "#E5E1FF", // Tint (Lilac tint)
+  signal: "#FFC93C", // Sunflower Yellow
+  hero: "#121A4A", // Hero dark surface
+  ink: "#11183B", // Ink text
+  muted: "#5A648C", // Muted text
+  canvas: "#F1EEFF", // Lilac White Canvas / background
+  surface: "#FFFFFF", // Surface
+  outline: "#8FA3D1", // Outline
+  divider: "#D9D6F2", // Divider
+  disabled: "#ECEAF8", // Disabled
+  disabledInk: "#757FA8", // Disabled Ink
   success: "#17633B",
   successBg: "#E6F5E9",
-  warning: "#774800",
-  warningBg: "#FFF0CF",
+  warning: "#997300",
+  warningBg: "#FFF7D6",
   error: "#A32B33",
   errorBg: "#FCEAED",
 } as const;
