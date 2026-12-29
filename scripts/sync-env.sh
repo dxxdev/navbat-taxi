@@ -22,6 +22,7 @@ cat > mobile/.env.local <<EOF
 # Haqiqiy qurilma uchun: EXPO_PUBLIC_SUPABASE_URL=http://<LAN-IP>:54321
 EXPO_PUBLIC_SUPABASE_URL=
 EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY=$KEY
+EXPO_PUBLIC_TELEGRAM_BOT_USERNAME=navbattaxibot
 EOF
 
 echo "mobile/.env.local yangilandi. Expo'ni qayta ishga tushiring (kesh uchun: npx expo start -c)."

@@ -18,7 +18,7 @@ Uzbek shared taxi queue system. Monorepo structure with Expo/React Native client
 ## Architecture & Conventions
 
 - **Database / RPCs:** RLS is enabled on all tables. All client data access and mutations must go through PostgreSQL RPC functions (e.g., `book_seat`, `get_route_queue`, `cancel_booking`).
-- **Auth (Username + Password):** Supabase Auth uses internal emails formatted as `username@navbattaxi.uz`. Username regex: `^[a-z0-9_]{3,20}$` (lowercase). Checked against Have I Been Pwned API on registration (k-anonymity).
+- **Auth (Phone + Telegram OTP):** Supabase Auth uses phone verification via Telegram bot. Users share their contact via Telegram bot (`telegram_contacts`), and verification OTP codes are sent via Supabase Send SMS hook to their Telegram chat.
 - **Navigation:** Expo Router in `mobile/app/`. Route guards and access rules are in `mobile/src/core/guards.ts` and `redirect.ts`.
 - **Realtime & Outbox:** Supabase Realtime Broadcast (`route:<route_id>`, `user:<user_id>`) with fallback polling in `mobile/src/core/realtime.ts`. Database notifications use an outbox pattern (`notifications` table + `pg_net` / pg_cron dispatch).
 

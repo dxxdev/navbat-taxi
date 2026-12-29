@@ -57,6 +57,9 @@ describe("errors", () => {
     expect(getErrorCode({ code: "over_sms_send_rate_limit" })).toBe("RATE_LIMITED");
     expect(getErrorCode({ code: "otp_expired" })).toBe("OTP_INVALID");
     expect(getErrorCode({ code: "validation_failed" })).toBe("INVALID_PHONE");
+    expect(getErrorCode({ code: "TELEGRAM_NOT_LINKED" })).toBe("TELEGRAM_NOT_LINKED");
+    expect(getErrorCode({ code: "TELEGRAM_SEND_FAILED" })).toBe("TELEGRAM_SEND_FAILED");
+    expect(getErrorCode({ message: "phone not confirmed" })).toBe("PHONE_NOT_CONFIRMED");
     expect(getErrorCode({ code: "PGRST301" })).toBe("UNAUTHENTICATED");
     expect(getErrorCode({ code: "42501" })).toBe("FORBIDDEN");
   });

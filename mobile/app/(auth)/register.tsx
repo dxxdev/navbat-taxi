@@ -1,25 +1,31 @@
 import { useRouter } from "expo-router";
 import { useState } from "react";
+import { Linking, View } from "react-native";
 import { Button, Text, TextInput } from "react-native-paper";
 
 import { PhoneField } from "@/components/PhoneField";
 import { Screen } from "@/components/Screen";
 import { useSnackbar } from "@/components/SnackbarProvider";
 import { Input } from "@/components/ui/Input";
+import { config } from "@/core/config";
 import { getErrorCode } from "@/core/errors";
 import { MIN_PASSWORD_LENGTH } from "@/core/password";
 import { isCompletePhone, toE164 } from "@/core/phone";
 import { isPasswordPwned } from "@/core/pwned";
 import { supabase } from "@/core/supabase";
+import { useCountdown } from "@/core/useCountdown";
 import { strings } from "@/l10n/strings";
+import { spacing } from "@/core/tokens";
 
 export default function RegisterScreen() {
   const router = useRouter();
   const { showError, showMessage } = useSnackbar();
 
+  const [step, setStep] = useState<"form" | "verify">("form");
   const [phone, setPhone] = useState("");
   const [password, setPassword] = useState("");
   const [confirm, setConfirm] = useState("");
+  const [otpCode, setOtpCode] = useState("");
 
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirm, setShowConfirm] = useState(false);
@@ -28,8 +34,27 @@ export default function RegisterScreen() {
   const [phoneError, setPhoneError] = useState<string | null>(null);
   const [passwordError, setPasswordError] = useState<string | null>(null);
   const [confirmError, setConfirmError] = useState<string | null>(null);
+  const [otpError, setOtpError] = useState<string | null>(null);
 
-  async function submit() {
+  const [expiresAt, setExpiresAt] = useState<string | null>(null);
+  const { label: timerLabel, expired } = useCountdown(expiresAt);
+  const isRunning = !!expiresAt && !expired;
+
+  async function openTelegramBot() {
+    const url = `https://t.me/${config.telegramBotUsername}?start=register`;
+    try {
+      const supported = await Linking.canOpenURL(url);
+      if (supported) {
+        await Linking.openURL(url);
+      } else {
+        showError("Telegram botni ochib bo'lmadi");
+      }
+    } catch (e) {
+      showError(e);
+    }
+  }
+
+  async function submitForm() {
     if (loading) return;
 
     const phErr = isCompletePhone(phone) ? null : strings.auth.phoneInvalid;
@@ -54,16 +79,72 @@ export default function RegisterScreen() {
       });
 
       if (error) {
-        if (getErrorCode(error) === "ALREADY_REGISTERED") {
+        const code = getErrorCode(error);
+        if (code === "ALREADY_REGISTERED") {
           setPhoneError(strings.errors.ALREADY_REGISTERED);
+        } else if (code === "TELEGRAM_NOT_LINKED") {
+          setPhoneError(strings.errors.TELEGRAM_NOT_LINKED);
         } else {
           showError(error);
         }
         return;
       }
 
-      // Sessiya kelmasa, serverda telefon tasdiqlash yoqilgan
-      if (!data.session) showMessage(strings.auth.confirmationsOn);
+      if (data.session) {
+        router.replace("/passenger");
+      } else {
+        setStep("verify");
+        setExpiresAt(new Date(Date.now() + 60000).toISOString());
+        showMessage(strings.auth.confirmationsOn);
+      }
+    } catch (e) {
+      showError(e);
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  async function verifyOtp() {
+    if (loading) return;
+    if (otpCode.length !== 6) {
+      setOtpError(strings.auth.codeInvalid);
+      return;
+    }
+    setOtpError(null);
+    setLoading(true);
+    try {
+      const { error } = await supabase.auth.verifyOtp({
+        phone: toE164(phone),
+        token: otpCode,
+        type: "sms",
+      });
+      if (error) {
+        showError(error);
+        return;
+      }
+      showMessage("Muvaffaqiyatli tasdiqlandi!");
+      router.replace("/passenger");
+    } catch (e) {
+      showError(e);
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  async function resendOtp() {
+    if (loading || isRunning) return;
+    setLoading(true);
+    try {
+      const { error } = await supabase.auth.resend({
+        type: "sms",
+        phone: toE164(phone),
+      });
+      if (error) {
+        showError(error);
+        return;
+      }
+      showMessage("Kod qayta yuborildi");
+      setExpiresAt(new Date(Date.now() + 60000).toISOString());
     } catch (e) {
       showError(e);
     } finally {
@@ -75,84 +156,155 @@ export default function RegisterScreen() {
     <Screen>
       <Text variant="headlineLarge">{strings.app.name}</Text>
       <Text variant="bodyMedium">{strings.app.tagline}</Text>
-      <Text variant="titleLarge" style={{ marginTop: 24 }}>
-        {strings.auth.registerTitle}
-      </Text>
-      <Text variant="bodyMedium">{strings.auth.registerHint}</Text>
 
-      <PhoneField
-        value={phone}
-        onChange={(digits) => {
-          setPhone(digits);
-          setPhoneError(null);
-        }}
-        errorMessage={phoneError ?? undefined}
-        editable={!loading}
-      />
+      {step === "form" ? (
+        <>
+          <Text variant="titleLarge" style={{ marginTop: 24 }}>
+            {strings.auth.registerTitle}
+          </Text>
+          <Text variant="bodyMedium">{strings.auth.telegramStepHint}</Text>
 
-      <Input
-        label={strings.auth.passwordLabel}
-        value={password}
-        onChangeText={(value) => {
-          setPassword(value);
-          setPasswordError(null);
-          setConfirmError(null);
-        }}
-        helperText={strings.auth.passwordHelper}
-        errorMessage={passwordError ?? undefined}
-        secureTextEntry={!showPassword}
-        autoCapitalize="none"
-        autoComplete="new-password"
-        editable={!loading}
-        returnKeyType="next"
-        right={
-          <TextInput.Icon
-            icon={showPassword ? "eye-off" : "eye"}
-            onPress={() => setShowPassword((v) => !v)}
+          <View style={{ marginVertical: spacing.md }}>
+            <Button
+              mode="outlined"
+              icon="telegram"
+              contentStyle={{ height: 52 }}
+              onPress={openTelegramBot}
+              disabled={loading}
+            >
+              {strings.auth.openTelegramBot}
+            </Button>
+          </View>
+
+          <PhoneField
+            value={phone}
+            onChange={(digits) => {
+              setPhone(digits);
+              setPhoneError(null);
+            }}
+            errorMessage={phoneError ?? undefined}
+            editable={!loading}
           />
-        }
-      />
 
-      <Input
-        label={strings.auth.confirmPasswordLabel}
-        value={confirm}
-        onChangeText={(value) => {
-          setConfirm(value);
-          setConfirmError(null);
-        }}
-        errorMessage={confirmError ?? undefined}
-        secureTextEntry={!showConfirm}
-        autoCapitalize="none"
-        autoComplete="new-password"
-        editable={!loading}
-        onSubmitEditing={submit}
-        returnKeyType="done"
-        right={
-          <TextInput.Icon
-            icon={showConfirm ? "eye-off" : "eye"}
-            onPress={() => setShowConfirm((v) => !v)}
+          <Input
+            label={strings.auth.passwordLabel}
+            value={password}
+            onChangeText={(value) => {
+              setPassword(value);
+              setPasswordError(null);
+              setConfirmError(null);
+            }}
+            helperText={strings.auth.passwordHelper}
+            errorMessage={passwordError ?? undefined}
+            secureTextEntry={!showPassword}
+            autoCapitalize="none"
+            autoComplete="new-password"
+            editable={!loading}
+            returnKeyType="next"
+            right={
+              <TextInput.Icon
+                icon={showPassword ? "eye-off" : "eye"}
+                onPress={() => setShowPassword((v) => !v)}
+              />
+            }
           />
-        }
-      />
 
-      <Button
-        mode="contained"
-        contentStyle={{ height: 52 }}
-        onPress={submit}
-        disabled={loading}
-        loading={loading}
-      >
-        {strings.auth.register}
-      </Button>
+          <Input
+            label={strings.auth.confirmPasswordLabel}
+            value={confirm}
+            onChangeText={(value) => {
+              setConfirm(value);
+              setConfirmError(null);
+            }}
+            errorMessage={confirmError ?? undefined}
+            secureTextEntry={!showConfirm}
+            autoCapitalize="none"
+            autoComplete="new-password"
+            editable={!loading}
+            onSubmitEditing={submitForm}
+            returnKeyType="done"
+            right={
+              <TextInput.Icon
+                icon={showConfirm ? "eye-off" : "eye"}
+                onPress={() => setShowConfirm((v) => !v)}
+              />
+            }
+          />
 
-      <Button
-        mode="text"
-        contentStyle={{ height: 52 }}
-        onPress={() => router.replace("/login")}
-        disabled={loading}
-      >
-        {strings.auth.haveAccount}
-      </Button>
+          <Button
+            mode="contained"
+            contentStyle={{ height: 52 }}
+            onPress={submitForm}
+            disabled={loading}
+            loading={loading}
+            style={{ marginTop: spacing.md }}
+          >
+            {strings.auth.register}
+          </Button>
+
+          <Button
+            mode="text"
+            contentStyle={{ height: 52 }}
+            onPress={() => router.replace("/login")}
+            disabled={loading}
+          >
+            {strings.auth.haveAccount}
+          </Button>
+        </>
+      ) : (
+        <>
+          <Text variant="titleLarge" style={{ marginTop: 24 }}>
+            {strings.auth.otpTitle}
+          </Text>
+          <Text variant="bodyMedium">{strings.auth.otpHint}</Text>
+
+          <Input
+            label={strings.auth.otpCodeLabel}
+            value={otpCode}
+            onChangeText={(v) => {
+              setOtpCode(v.replace(/\D/g, "").slice(0, 6));
+              setOtpError(null);
+            }}
+            errorMessage={otpError ?? undefined}
+            keyboardType="number-pad"
+            maxLength={6}
+            editable={!loading}
+            onSubmitEditing={verifyOtp}
+            returnKeyType="done"
+          />
+
+          <Button
+            mode="contained"
+            contentStyle={{ height: 52 }}
+            onPress={verifyOtp}
+            disabled={loading || otpCode.length !== 6}
+            loading={loading}
+            style={{ marginTop: spacing.md }}
+          >
+            {strings.auth.verify}
+          </Button>
+
+          <Button
+            mode="outlined"
+            contentStyle={{ height: 52 }}
+            onPress={resendOtp}
+            disabled={loading || isRunning}
+            style={{ marginTop: spacing.sm }}
+          >
+            {isRunning ? `${strings.auth.resendCode} (${timerLabel})` : strings.auth.resendCode}
+          </Button>
+
+          <Button
+            mode="text"
+            contentStyle={{ height: 52 }}
+            onPress={() => setStep("form")}
+            disabled={loading}
+            style={{ marginTop: spacing.xs }}
+          >
+            {strings.auth.changePhone}
+          </Button>
+        </>
+      )}
     </Screen>
   );
 }

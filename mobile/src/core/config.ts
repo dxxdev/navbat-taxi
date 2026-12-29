@@ -11,6 +11,7 @@ const envUrl = process.env.EXPO_PUBLIC_SUPABASE_URL;
 export const config = {
   supabaseUrl: envUrl || defaultUrl,
   supabasePublishableKey: process.env.EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY ?? "",
+  telegramBotUsername: process.env.EXPO_PUBLIC_TELEGRAM_BOT_USERNAME ?? "navbattaxibot",
   /** URL aniq berilganmi (release build'da majburiy) */
   hasExplicitUrl: !!envUrl,
   /** 1 va 5 daqiqalik kutish variantlari: dev yoki staging demo (EXPO_PUBLIC_SHOW_TEST_WAITS=1) */

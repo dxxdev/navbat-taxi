@@ -42,17 +42,15 @@ select vault.create_secret('<SECRET>', 'notify_webhook_secret', 'notify webhook 
 ```
 Tekshirish: `docs/sql-snippets/` dagi so'rovlar, `select status, attempts from public.notifications order by created_at desc limit 5;` → `sent`.
 
-## 5. Auth: username + parol
+## 5. Auth: Telefon raqam va Telegram Bot orqali tasdiqlash (OTP)
 
 Dashboard → Authentication:
-1. **Sign In / Providers → Email**: yoqilgan; **"Confirm email" O'CHIRILGAN** (aks holda `signUp` sessiya qaytarmaydi va `username@navbattaxi.uz` ga hech qachon xat bormaydi).
-2. **Phone** provayderi: o'chiq (endi ishlatilmaydi).
-3. Password min length: 8 (ilova ham 8 ni talab qiladi).
-4. "Prevent use of leaked passwords" Pro rejada bor; Free'da ilovaning o'z HIBP tekshiruvi ishlaydi.
-5. Site URL / redirect: hozir kerak emas.
+1. **Phone** provayderi yoqilgan, SMS confirmations yoqilgan (`enable_confirmations = true`).
+2. Send SMS Hook sozlangan: Edge Function `send-sms` ga yo'naltirilgan va Vault'da `SEND_SMS_HOOK_SECRET` siri saqlangan.
+3. Telegram Bot (@BotFather) yaratilgan va uning webhook'i `telegram-bot` Edge Function ga ulangan (`TELEGRAM_WEBHOOK_SECRET` bilan).
+4. Password min length: 8.
 
-Test: ilovada `/register` → yangi username va noyob parol → rol tanlash.
-Zaxira email+parol ekrani endi kerak emas (asosiy oqim shu).
+Test: ilovada `/register` → Telegram botni ochish → kontaktni ulashish → telefon raqam va parol kiritish → Telegram'ga kelgan 6 xonali kodni kiritib tasdiqlash.
 
 ### Zaxira variant: SMS ishlamasa — email + parol (faqat staging)
 

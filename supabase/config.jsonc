@@ -11,6 +11,12 @@
       // Chaqiruvchi pg_net: JWT yo'q, himoya x-webhook-secret orqali
       "verify_jwt": false,
     },
+    "telegram-bot": {
+      "verify_jwt": false,
+    },
+    "send-sms": {
+      "verify_jwt": false,
+    },
   },
 
   "api": {
@@ -216,7 +222,7 @@
     // Allow/disallow testing manual linking of accounts
     "enable_manual_linking": false,
     // Passwords shorter than this value will be rejected as weak. Minimum 6, recommended 8 or more.
-    "minimum_password_length": 6,
+    "minimum_password_length": 8,
     // Passwords that do not meet the following requirements will be rejected as weak. Supported values
     // are: `letters_digits`, `lower_upper_letters_digits`, `lower_upper_letters_digits_symbols`
     "password_requirements": "",
@@ -272,7 +278,7 @@
       // they signed in with a one-time password, magic link, or recovery link.
       // "require_current_password": true,
       // Controls the minimum amount of time that must pass before sending another signup confirmation or password reset email.
-      "max_frequency": "1s",
+      "max_frequency": "120s",
       // Number of characters used in the email OTP.
       "otp_length": 6,
       // Number of seconds before the email OTP expires (defaults to 1 hour).
@@ -308,17 +314,11 @@
     },
 
     "sms": {
-      "enable_signup": true,
-      // SMS tasdiqlash o'chiq
-      "enable_confirmations": false,
+      "enabled": true,
+      // SMS tasdiqlash yoqilgan
+      "enable_confirmations": true,
       "template": "Your code is {{ .Code }}",
-      "max_frequency": "5s",
-      "twilio": {
-        "enabled": true,
-        "account_sid": "placeholder",
-        "message_service_sid": "placeholder",
-        "auth_token": "placeholder",
-      },
+      "max_frequency": "60s",
     },
 
     // Configure logged in session timeouts.
@@ -330,17 +330,13 @@
     // },
 
     // This hook runs before a new user is created and allows developers to reject the request based on the incoming user object.
-    // "hook": {
-    //   "before_user_created": {
-    //     "enabled": true,
-    //     "uri": "pg-functions://postgres/auth/before-user-created-hook"
-    //   },
-    //   // This hook runs before a token is issued and allows you to add additional claims based on the authentication method used.
-    //   "custom_access_token": {
-    //     "enabled": true,
-    //     "uri": "pg-functions://<database>/<schema>/<hook_name>"
-    //   }
-    // },
+    "hook": {
+      "send_sms": {
+        "enabled": true,
+        "uri": "http://host.docker.internal:54321/functions/v1/send-sms",
+        "secrets": "env(SEND_SMS_HOOK_SECRET)"
+      },
+    },
 
     // Multi-factor-authentication is available to Supabase Pro plan.
     "mfa": {

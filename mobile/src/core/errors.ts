@@ -18,6 +18,9 @@ const AUTH_CODE_MAP: Record<string, AppErrorCode> = {
   sms_send_failed: "SMS_FAILED",
   phone_provider_disabled: "SMS_FAILED",
   validation_failed: "INVALID_PHONE",
+  TELEGRAM_NOT_LINKED: "TELEGRAM_NOT_LINKED",
+  TELEGRAM_SEND_FAILED: "TELEGRAM_SEND_FAILED",
+  phone_not_confirmed: "PHONE_NOT_CONFIRMED",
   // Parol bilan kirish/ro'yxatdan o'tish
   email_exists: "USERNAME_TAKEN",
   invalid_credentials: "INVALID_CREDENTIALS",
@@ -37,8 +40,10 @@ const AUTH_CODE_MAP: Record<string, AppErrorCode> = {
 const NETWORK_RE =
   /network request failed|failed to fetch|fetch failed|networkerror|load failed/i;
 // Kod kelmasa, xabar matni bo'yicha zaxira aniqlash
-const INVALID_CREDENTIALS_RE = /invalid login credentials/i;
+const INVALID_CREDENTIALS_RE = /invalid login credentials|phone not confirmed/i;
 const ALREADY_REGISTERED_RE = /already (been )?registered/i;
+const TELEGRAM_NOT_LINKED_RE = /telegram_not_linked/i;
+const TELEGRAM_SEND_FAILED_RE = /telegram_send_failed/i;
 
 /** Supabase/PostgREST/Auth xatosidan bizning xato kodimizni ajratadi */
 export function getErrorCode(error: unknown): AppErrorCode {
@@ -71,8 +76,14 @@ export function getErrorCode(error: unknown): AppErrorCode {
   if (typeof e.code === "string" && AUTH_CODE_MAP[e.code]) {
     return AUTH_CODE_MAP[e.code];
   }
+  if (isAppCode(message) && AUTH_CODE_MAP[message]) {
+    return AUTH_CODE_MAP[message];
+  }
 
   // 5) Xabar matni bo'yicha
+  if (TELEGRAM_NOT_LINKED_RE.test(message)) return "TELEGRAM_NOT_LINKED";
+  if (TELEGRAM_SEND_FAILED_RE.test(message)) return "TELEGRAM_SEND_FAILED";
+  if (/phone not confirmed/i.test(message)) return "PHONE_NOT_CONFIRMED";
   if (INVALID_CREDENTIALS_RE.test(message)) return "INVALID_CREDENTIALS";
   if (ALREADY_REGISTERED_RE.test(message)) return "ALREADY_REGISTERED";
 

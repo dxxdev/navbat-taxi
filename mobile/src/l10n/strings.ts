@@ -38,7 +38,7 @@ export const strings = {
     haveAccount: "Akkauntingiz bormi? Kirish",
     noAccount: "Akkauntingiz yo'qmi? Ro'yxatdan o'tish",
     confirmationsOn:
-      "Server telefon tasdiqlashni talab qilmoqda. Supabase sozlamasida 'phone confirmations' ni o'chiring",
+      "Server telefon tasdiqlashni talab qilmoqda.",
     registerHint: "Telefon raqamingiz va parol kiriting",
     passwordHelper: "Kamida 8 ta belgi",
     passwordTooShort: "Parol kamida 8 ta belgidan iborat bo'lsin",
@@ -46,6 +46,16 @@ export const strings = {
     passwordsMismatch: "Parollar bir xil emas",
     passwordLeaked:
       "Bu parol ma'lumotlar sizib chiqishida oshkor bo'lgan. Boshqa, noyob parol tanlang",
+    openTelegramBot: "Telegram botni ochish",
+    telegramStepHint: "1. Telegram botga o'tib kontaktni ulashing.\n2. Telefon raqamingiz va parol kiriting.",
+    otpTitle: "Tasdiqlash kodi",
+    otpHint: "Telegram botga yuborilgan 6 xonali kodni kiriting",
+    otpCodeLabel: "6 xonali kod",
+    verify: "Tasdiqlash",
+    resendCode: "Kodni qayta yuborish",
+    resendIn: (s: number) => `Kodni qayta yuborish (${s}s)`,
+    changePhone: "Raqamni o'zgartirish",
+    codeInvalid: "6 xonali kodni to'liq kiriting",
   },
   profile: {
     loadFailedTitle: "Profilni yuklab bo'lmadi",
@@ -425,5 +435,8 @@ export const strings = {
     INVALID_CREDENTIALS: "Telefon raqami yoki parol noto‘g‘ri.",
     EMAIL_DOMAIN_REJECTED:
       "Server username domenini qabul qilmadi. Dasturchiga murojaat qiling",
+    TELEGRAM_NOT_LINKED: "Telegram akkauntingiz ulanmagan. Avval botda kontaktni yuboring.",
+    TELEGRAM_SEND_FAILED: "Telegram orqali kodni yuborib bo'lmadi. Qayta urinib ko'ring.",
+    PHONE_NOT_CONFIRMED: "Telefon raqami tasdiqlanmagan. Kodni kiriting yoki qayta yuboring.",
   },
 } as const;
