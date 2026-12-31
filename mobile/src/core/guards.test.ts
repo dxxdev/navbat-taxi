@@ -76,7 +76,7 @@ describe("getGuardRedirect", () => {
     });
     it("boshqa joydan rol tanlashga yo'naltiriladi", () => {
       expect(s(["passenger"])).toBe(ROLE_ROUTE);
-      expect(s(["(auth)", "login"])).toBe(ROLE_ROUTE);
+      expect(s(["(auth)", "login"])).toBeNull();
       expect(s([])).toBe(ROLE_ROUTE);
     });
   });

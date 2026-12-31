@@ -56,6 +56,9 @@ export const strings = {
     resendIn: (s: number) => `Kodni qayta yuborish (${s}s)`,
     changePhone: "Raqamni o'zgartirish",
     codeInvalid: "6 xonali kodni to'liq kiriting",
+    passwordSetupTitle: "Parol o'rnatish",
+    passwordSetupHint: "Hisobingiz uchun xavfsiz parol o'rnating.",
+    completeRegistration: "Ro'yxatdan o'tishni yakunlash",
   },
   profile: {
     loadFailedTitle: "Profilni yuklab bo'lmadi",

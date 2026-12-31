@@ -38,6 +38,7 @@ export function getGuardRedirect({
   const group = segments[0];
   const inAuth = group === "(auth)";
   const inOnboarding = group === "(onboarding)";
+  const inRegister = segments.includes("register");
   const inPassenger = group === "passenger";
   const inDriver = group === "driver";
 
@@ -50,12 +51,11 @@ export function getGuardRedirect({
   // Profil hali yuklanmagan: kutamiz
   if (profile === undefined) return null;
 
-  // Profil qatori yo'q (g'ayritabiiy holat): kirish ekranida qoldiramiz
-  if (profile === null) return inAuth ? null : LOGIN_ROUTE;
+  const role = profile === null ? null : profile.role;
 
-  switch (profile.role) {
+  switch (role) {
     case null:
-      return inOnboarding ? null : ROLE_ROUTE;
+      return (inAuth || inOnboarding || inRegister) ? null : ROLE_ROUTE;
     case "passenger":
       // Kirish/ro'yxatdan o'tishdan keyin avval so'ralgan ekranga qaytariladi
       return inPassenger ? null : (redirectTo ?? PASSENGER_HOME);

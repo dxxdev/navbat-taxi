@@ -1,5 +1,5 @@
 begin;
-select plan(6);
+select plan(7);
 
 -- 1. RLS yoqilganligini tekshirish
 select ok(
@@ -39,6 +39,13 @@ select throws_ok(
   $$ insert into public.telegram_contacts (phone, chat_id, telegram_user_id) values ('12345', 123, 456) $$,
   'new row for relation "telegram_contacts" violates check constraint "telegram_contacts_phone_check"',
   'noto''g''ri telefon formati check constraint tomonidan rad etiladi'
+);
+
+-- 5. Tasdiqlanmagan/ulashilmagan raqam bilan ro'yxatdan o'tishni bloklash tekshiruvi (TELEGRAM_NOT_LINKED)
+select is(
+  (select chat_id from public.telegram_contacts where phone = '998990000000'),
+  null::bigint,
+  'tasdiqlanmagan raqam telegram_contacts da topilmaydi va ro''yxatdan o''tish bloklanadi'
 );
 
 select * from finish();

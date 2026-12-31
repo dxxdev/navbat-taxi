@@ -21,7 +21,7 @@ export default function RegisterScreen() {
   const router = useRouter();
   const { showError, showMessage } = useSnackbar();
 
-  const [step, setStep] = useState<"form" | "verify">("form");
+  const [step, setStep] = useState<"form" | "verify" | "password">("form");
   const [phone, setPhone] = useState("");
   const [password, setPassword] = useState("");
   const [confirm, setConfirm] = useState("");
@@ -54,28 +54,18 @@ export default function RegisterScreen() {
     }
   }
 
-  async function submitForm() {
+  async function submitPhone() {
     if (loading) return;
 
     const phErr = isCompletePhone(phone) ? null : strings.auth.phoneInvalid;
-    const pErr = password.length >= MIN_PASSWORD_LENGTH ? null : strings.auth.passwordTooShort;
-    const cErr = password === confirm ? null : strings.auth.passwordsMismatch;
-
     setPhoneError(phErr);
-    setPasswordError(pErr);
-    setConfirmError(cErr);
-    if (phErr || pErr || cErr) return;
+    if (phErr) return;
 
     setLoading(true);
     try {
-      if (await isPasswordPwned(password)) {
-        setPasswordError(strings.auth.passwordLeaked);
-        return;
-      }
-
       const { data, error } = await supabase.auth.signUp({
         phone: toE164(phone),
-        password,
+        password: "TempPassword123!",
       });
 
       if (error) {
@@ -91,7 +81,7 @@ export default function RegisterScreen() {
       }
 
       if (data.session) {
-        router.replace("/passenger");
+        setStep("password");
       } else {
         setStep("verify");
         setExpiresAt(new Date(Date.now() + 60000).toISOString());
@@ -123,7 +113,7 @@ export default function RegisterScreen() {
         return;
       }
       showMessage("Muvaffaqiyatli tasdiqlandi!");
-      router.replace("/passenger");
+      setStep("password");
     } catch (e) {
       showError(e);
     } finally {
@@ -145,6 +135,41 @@ export default function RegisterScreen() {
       }
       showMessage("Kod qayta yuborildi");
       setExpiresAt(new Date(Date.now() + 60000).toISOString());
+    } catch (e) {
+      showError(e);
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  async function submitPassword() {
+    if (loading) return;
+
+    const pErr = password.length >= MIN_PASSWORD_LENGTH ? null : strings.auth.passwordTooShort;
+    const cErr = password === confirm ? null : strings.auth.passwordsMismatch;
+
+    setPasswordError(pErr);
+    setConfirmError(cErr);
+    if (pErr || cErr) return;
+
+    setLoading(true);
+    try {
+      if (await isPasswordPwned(password)) {
+        setPasswordError(strings.auth.passwordLeaked);
+        return;
+      }
+
+      const { error } = await supabase.auth.updateUser({
+        password,
+      });
+
+      if (error) {
+        showError(error);
+        return;
+      }
+
+      showMessage("Ro'yxatdan o'tish muvaffaqiyatli yakunlandi!");
+      router.replace("/passenger");
     } catch (e) {
       showError(e);
     } finally {
@@ -186,55 +211,10 @@ export default function RegisterScreen() {
             editable={!loading}
           />
 
-          <Input
-            label={strings.auth.passwordLabel}
-            value={password}
-            onChangeText={(value) => {
-              setPassword(value);
-              setPasswordError(null);
-              setConfirmError(null);
-            }}
-            helperText={strings.auth.passwordHelper}
-            errorMessage={passwordError ?? undefined}
-            secureTextEntry={!showPassword}
-            autoCapitalize="none"
-            autoComplete="new-password"
-            editable={!loading}
-            returnKeyType="next"
-            right={
-              <TextInput.Icon
-                icon={showPassword ? "eye-off" : "eye"}
-                onPress={() => setShowPassword((v) => !v)}
-              />
-            }
-          />
-
-          <Input
-            label={strings.auth.confirmPasswordLabel}
-            value={confirm}
-            onChangeText={(value) => {
-              setConfirm(value);
-              setConfirmError(null);
-            }}
-            errorMessage={confirmError ?? undefined}
-            secureTextEntry={!showConfirm}
-            autoCapitalize="none"
-            autoComplete="new-password"
-            editable={!loading}
-            onSubmitEditing={submitForm}
-            returnKeyType="done"
-            right={
-              <TextInput.Icon
-                icon={showConfirm ? "eye-off" : "eye"}
-                onPress={() => setShowConfirm((v) => !v)}
-              />
-            }
-          />
-
           <Button
             mode="contained"
             contentStyle={{ height: 52 }}
-            onPress={submitForm}
+            onPress={submitPhone}
             disabled={loading}
             loading={loading}
             style={{ marginTop: spacing.md }}
@@ -251,7 +231,7 @@ export default function RegisterScreen() {
             {strings.auth.haveAccount}
           </Button>
         </>
-      ) : (
+      ) : step === "verify" ? (
         <>
           <Text variant="titleLarge" style={{ marginTop: 24 }}>
             {strings.auth.otpTitle}
@@ -302,6 +282,69 @@ export default function RegisterScreen() {
             style={{ marginTop: spacing.xs }}
           >
             {strings.auth.changePhone}
+          </Button>
+        </>
+      ) : (
+        <>
+          <Text variant="titleLarge" style={{ marginTop: 24 }}>
+            {strings.auth.passwordSetupTitle}
+          </Text>
+          <Text variant="bodyMedium">{strings.auth.passwordSetupHint}</Text>
+
+          <Input
+            label={strings.auth.passwordLabel}
+            value={password}
+            onChangeText={(value) => {
+              setPassword(value);
+              setPasswordError(null);
+              setConfirmError(null);
+            }}
+            helperText={strings.auth.passwordHelper}
+            errorMessage={passwordError ?? undefined}
+            secureTextEntry={!showPassword}
+            autoCapitalize="none"
+            autoComplete="new-password"
+            editable={!loading}
+            returnKeyType="next"
+            right={
+              <TextInput.Icon
+                icon={showPassword ? "eye-off" : "eye"}
+                onPress={() => setShowPassword((v) => !v)}
+              />
+            }
+          />
+
+          <Input
+            label={strings.auth.confirmPasswordLabel}
+            value={confirm}
+            onChangeText={(value) => {
+              setConfirm(value);
+              setConfirmError(null);
+            }}
+            errorMessage={confirmError ?? undefined}
+            secureTextEntry={!showConfirm}
+            autoCapitalize="none"
+            autoComplete="new-password"
+            editable={!loading}
+            onSubmitEditing={submitPassword}
+            returnKeyType="done"
+            right={
+              <TextInput.Icon
+                icon={showConfirm ? "eye-off" : "eye"}
+                onPress={() => setShowConfirm((v) => !v)}
+              />
+            }
+          />
+
+          <Button
+            mode="contained"
+            contentStyle={{ height: 52 }}
+            onPress={submitPassword}
+            disabled={loading}
+            loading={loading}
+            style={{ marginTop: spacing.md }}
+          >
+            {strings.auth.completeRegistration}
           </Button>
         </>
       )}
