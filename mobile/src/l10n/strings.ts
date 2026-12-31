@@ -59,6 +59,10 @@ export const strings = {
     passwordSetupTitle: "Parol o'rnatish",
     passwordSetupHint: "Hisobingiz uchun xavfsiz parol o'rnating.",
     completeRegistration: "Ro'yxatdan o'tishni yakunlash",
+    telegramOpenFailed: "Telegram botni ochib bo'lmadi",
+    verifySuccess: "Muvaffaqiyatli tasdiqlandi!",
+    codeResent: "Kod qayta yuborildi",
+    registerSuccess: "Ro'yxatdan o'tish muvaffaqiyatli yakunlandi!",
   },
   profile: {
     loadFailedTitle: "Profilni yuklab bo'lmadi",

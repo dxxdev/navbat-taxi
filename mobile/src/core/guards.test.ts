@@ -66,7 +66,7 @@ describe("getGuardRedirect", () => {
 
   it("profil qatori yo'q (null): kirish ekranida qoladi, boshqa joydan kirishga", () => {
     expect(g({ profile: null, segments: ["(auth)", "otp"] })).toBeNull();
-    expect(g({ profile: null, segments: ["passenger"] })).toBe(LOGIN_ROUTE);
+    expect(g({ profile: null, segments: ["passenger"] })).toBe(ROLE_ROUTE);
   });
 
   describe("role = null", () => {

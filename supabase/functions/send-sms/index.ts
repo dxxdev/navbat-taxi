@@ -70,7 +70,7 @@ Deno.serve(async (req) => {
     .maybeSingle();
 
   if (dbError || !contact) {
-    console.warn("[send-sms] Telegram kontakt topilmadi");
+    console.warn("[send-sms] Telegram kontakt topilmadi (bog'lanmagan raqam)");
     return json({ error: { message: "TELEGRAM_NOT_LINKED" } }, 400);
   }
 
@@ -89,11 +89,17 @@ Deno.serve(async (req) => {
     });
 
     if (!res.ok) {
-      console.error("[send-sms] Telegram API xatosi");
+      console.error("[send-sms] Telegram API HTTP xatosi:", res.status);
+      return json({ error: { message: "TELEGRAM_SEND_FAILED" } }, 500);
+    }
+
+    const resJson = await res.json().catch(() => null);
+    if (!resJson || !resJson.ok) {
+      console.error("[send-sms] Telegram API javobida ok:false", resJson);
       return json({ error: { message: "TELEGRAM_SEND_FAILED" } }, 500);
     }
   } catch (err) {
-    console.error("[send-sms] Telegram ga yuborishda xato:", err);
+    console.error("[send-sms] Telegram ga yuborishda tarmoq xatosi:", err);
     return json({ error: { message: "TELEGRAM_SEND_FAILED" } }, 500);
   }
 

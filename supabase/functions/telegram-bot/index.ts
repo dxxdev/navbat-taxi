@@ -1,5 +1,5 @@
 // Edge Function: telegram-bot
-// Telegram webhook orqali foydalanuvchi kontaktini qabul qilib, telegram_contacts jadvaliga saqlaydi.
+// Telegram webhook orqali foydalanuvchi kontaktini qabul qilib, atomic RPC orqali telegram_contacts jadvaliga saqlaydi.
 import { createClient } from "jsr:@supabase/supabase-js@2";
 
 const BOT_API_BASE = "https://api.telegram.org/bot";
@@ -96,7 +96,6 @@ Deno.serve(async (req) => {
     }
 
     let rawPhone = String(message.contact.phone_number || "").replace(/\D/g, "");
-    // +998 bilan boshlangan yoki 998 bilan boshlangan 12 xonali raqam
     if (rawPhone.startsWith("998") && rawPhone.length === 12) {
       // to'g'ri format
     } else if (rawPhone.length === 9) {
@@ -123,27 +122,19 @@ Deno.serve(async (req) => {
       auth: { persistSession: false, autoRefreshToken: false },
     });
 
-    // Shu telegram_user_id ning eski yozuvini o'chirish (agar boshqa raqam bilan bog'langan bo'lsa)
-    await db.from("telegram_contacts").delete().eq("telegram_user_id", fromId);
+    // Atomic RPC orqali saqlash (link_telegram_contact)
+    const { error: rpcError } = await db.rpc("link_telegram_contact", {
+      p_phone: rawPhone,
+      p_chat_id: chatId,
+      p_telegram_user_id: fromId,
+    });
 
-    // phone bo'yicha upsert
-    const { error: upsertError } = await db.from("telegram_contacts").upsert(
-      {
-        phone: rawPhone,
-        chat_id: chatId,
-        telegram_user_id: fromId,
-        updated_at: new Date().toISOString(),
-      },
-      { onConflict: "phone" },
-    );
-
-    if (upsertError) {
-      console.error("[telegram-bot] Saqlashda xato");
-      await sendTelegramMessage(
-        botToken,
-        chatId,
-        "❌ Ma'lumotlarni saqlashda xatolik yuz berdi. Qayta urinib ko'ring.",
-      );
+    if (rpcError) {
+      console.error("[telegram-bot] RPC xatosi:", rpcError.message);
+      const errorMessage = rpcError.message.includes("PHONE_ALREADY_LINKED_TO_ANOTHER_USER")
+        ? "❌ Bu telefon raqami boshqa Telegram hisobiga bog'langan."
+        : "❌ Ma'lumotlarni saqlashda xatolik yuz berdi. Qayta urinib ko'ring.";
+      await sendTelegramMessage(botToken, chatId, errorMessage);
       return json({ ok: true });
     }
 

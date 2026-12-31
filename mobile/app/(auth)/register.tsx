@@ -1,3 +1,4 @@
+import { randomUUID } from "expo-crypto";
 import { useRouter } from "expo-router";
 import { useState } from "react";
 import { Linking, View } from "react-native";
@@ -47,7 +48,7 @@ export default function RegisterScreen() {
       if (supported) {
         await Linking.openURL(url);
       } else {
-        showError("Telegram botni ochib bo'lmadi");
+        showError(strings.auth.telegramOpenFailed);
       }
     } catch (e) {
       showError(e);
@@ -65,7 +66,7 @@ export default function RegisterScreen() {
     try {
       const { data, error } = await supabase.auth.signUp({
         phone: toE164(phone),
-        password: "TempPassword123!",
+        password: randomUUID(),
       });
 
       if (error) {
@@ -112,7 +113,7 @@ export default function RegisterScreen() {
         showError(error);
         return;
       }
-      showMessage("Muvaffaqiyatli tasdiqlandi!");
+      showMessage(strings.auth.verifySuccess);
       setStep("password");
     } catch (e) {
       showError(e);
@@ -133,7 +134,7 @@ export default function RegisterScreen() {
         showError(error);
         return;
       }
-      showMessage("Kod qayta yuborildi");
+      showMessage(strings.auth.codeResent);
       setExpiresAt(new Date(Date.now() + 60000).toISOString());
     } catch (e) {
       showError(e);
@@ -168,7 +169,7 @@ export default function RegisterScreen() {
         return;
       }
 
-      showMessage("Ro'yxatdan o'tish muvaffaqiyatli yakunlandi!");
+      showMessage(strings.auth.registerSuccess);
       router.replace("/passenger");
     } catch (e) {
       showError(e);
