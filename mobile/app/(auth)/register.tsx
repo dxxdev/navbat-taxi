@@ -9,7 +9,7 @@ import { Screen } from "@/components/Screen";
 import { useSnackbar } from "@/components/SnackbarProvider";
 import { Input } from "@/components/ui/Input";
 import { config } from "@/core/config";
-import { getErrorCode } from "@/core/errors";
+import { getErrorCode, getErrorMessage } from "@/core/errors";
 import { MIN_PASSWORD_LENGTH } from "@/core/password";
 import { isCompletePhone, toE164 } from "@/core/phone";
 import { isPasswordPwned } from "@/core/pwned";
@@ -75,8 +75,10 @@ export default function RegisterScreen() {
           setPhoneError(strings.errors.ALREADY_REGISTERED);
         } else if (code === "TELEGRAM_NOT_LINKED") {
           setPhoneError(strings.errors.TELEGRAM_NOT_LINKED);
+        } else if (code === "NETWORK" || error.message.toLowerCase().includes("network")) {
+          setPhoneError(strings.errors.NETWORK);
         } else {
-          showError(error);
+          setPhoneError(getErrorMessage(error));
         }
         return;
       }
@@ -85,11 +87,12 @@ export default function RegisterScreen() {
         setStep("password");
       } else {
         setStep("verify");
-        setExpiresAt(new Date(Date.now() + 60000).toISOString());
+        // OTP expiry 120 seconds
+        setExpiresAt(new Date(Date.now() + 120000).toISOString());
         showMessage(strings.auth.confirmationsOn);
       }
     } catch (e) {
-      showError(e);
+      setPhoneError(getErrorMessage(e));
     } finally {
       setLoading(false);
     }
@@ -110,13 +113,20 @@ export default function RegisterScreen() {
         type: "sms",
       });
       if (error) {
-        showError(error);
+        const code = getErrorCode(error);
+        if (code === "OTP_INVALID" || error.message.toLowerCase().includes("otp") || error.message.toLowerCase().includes("expired") || error.message.toLowerCase().includes("token")) {
+          setOtpError(strings.errors.OTP_INVALID);
+        } else if (code === "NETWORK" || error.message.toLowerCase().includes("network")) {
+          setOtpError(strings.errors.NETWORK);
+        } else {
+          setOtpError(getErrorMessage(error));
+        }
         return;
       }
       showMessage(strings.auth.verifySuccess);
       setStep("password");
     } catch (e) {
-      showError(e);
+      setOtpError(getErrorMessage(e));
     } finally {
       setLoading(false);
     }
@@ -131,11 +141,18 @@ export default function RegisterScreen() {
         phone: toE164(phone),
       });
       if (error) {
-        showError(error);
+        const code = getErrorCode(error);
+        if (code === "TELEGRAM_NOT_LINKED") {
+          showError(strings.errors.TELEGRAM_NOT_LINKED);
+        } else if (code === "NETWORK" || error.message.toLowerCase().includes("network")) {
+          showError(strings.errors.NETWORK);
+        } else {
+          showError(error);
+        }
         return;
       }
       showMessage(strings.auth.codeResent);
-      setExpiresAt(new Date(Date.now() + 60000).toISOString());
+      setExpiresAt(new Date(Date.now() + 120000).toISOString());
     } catch (e) {
       showError(e);
     } finally {

@@ -319,6 +319,8 @@
       "enable_confirmations": true,
       "template": "Your code is {{ .Code }}",
       "max_frequency": "60s",
+      "otp_length": 6,
+      "otp_expiry": 120,
     },
 
     // Configure logged in session timeouts.

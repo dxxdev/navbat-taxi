@@ -1,5 +1,5 @@
 begin;
-select plan(6);
+select plan(8);
 
 -- 1. Muvaffaqiyatli bog'lash
 select lives_ok(
@@ -27,7 +27,20 @@ select lives_ok(
   'telegram user id o''z raqamini yangilay oladi'
 );
 
--- 5. Anon va authenticated foydalanuvchilar bu RPC ni to'g'ridan-to'g'ri chaqira olmasligi
+-- 5. Telegram kontakt qidirish (topilgan va topilmagan holatlar - send-sms logikasi uchun)
+select is(
+  (select chat_id from public.telegram_contacts where phone = '998909876543'),
+  12345::bigint,
+  'bog''langan raqam bo''yicha chat_id topiladi'
+);
+
+select is(
+  (select chat_id from public.telegram_contacts where phone = '998990000000'),
+  null::bigint,
+  'bog''lanmagan raqam bo''yicha chat_id null qaytadi (TELEGRAM_NOT_LINKED)'
+);
+
+-- 6. Anon va authenticated foydalanuvchilar bu RPC ni to'g'ridan-to'g'ri chaqira olmasligi
 select is(
   has_function_privilege('anon', 'private.link_telegram_contact(text, bigint, bigint)', 'execute'),
   false,

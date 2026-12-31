@@ -1,6 +1,6 @@
 // Edge Function: send-sms
 // Supabase Auth send_sms hook orqali chaqiriladi.
-// Standardwebhooks yordamida imzoni tekshiradi va OTP kodni foydalanuvchining Telegram chat_id siga yuboradi.
+// Standardwebhooks yordamida imzoni tekshiradi va Supabase Auth yaratgan OTP kodni Telegram chat_id siga yuboradi.
 import { createClient } from "jsr:@supabase/supabase-js@2";
 import { Webhook } from "npm:standardwebhooks@1.0.0";
 
@@ -19,7 +19,7 @@ Deno.serve(async (req) => {
   const secret = Deno.env.get("SEND_SMS_HOOK_SECRET");
   const botToken = Deno.env.get("TELEGRAM_BOT_TOKEN");
   if (!secret || !botToken) {
-    console.error("[send-sms] SEND_SMS_HOOK_SECRET yoki TELEGRAM_BOT_TOKEN sozlanmagan");
+    console.error("[send-sms] Server konfiguratsiyasida xatolik");
     return json({ error: { message: "SERVER_MISCONFIGURED" } }, 500);
   }
 
@@ -31,7 +31,7 @@ Deno.serve(async (req) => {
     const wh = new Webhook(secret);
     wh.verify(rawBody, headers);
   } catch (err) {
-    console.error("[send-sms] Imzoni tekshirishda xato:", err);
+    console.error("[send-sms] Imzoni tekshirishda xato");
     return json({ error: { message: "UNAUTHORIZED" } }, 401);
   }
 
@@ -49,12 +49,23 @@ Deno.serve(async (req) => {
     return json({ error: { message: "BAD_REQUEST" } }, 400);
   }
 
-  // Telefon raqamini normallashtirish (+998901234567 -> 998901234567)
-  const phoneDigits = String(phoneRaw).replace(/\D/g, "");
+  // Telefon raqamini normallashtirish (998XXXXXXXXX)
+  let phoneDigits = String(phoneRaw).replace(/\D/g, "");
+  if (phoneDigits.startsWith("998") && phoneDigits.length === 12) {
+    // to'g'ri format
+  } else if (phoneDigits.length === 9) {
+    phoneDigits = "998" + phoneDigits;
+  }
+
+  if (!/^998[0-9]{9}$/.test(phoneDigits)) {
+    console.warn("[send-sms] Noto'g'ri telefon formati");
+    return json({ error: { message: "INVALID_PHONE" } }, 400);
+  }
 
   const supabaseUrl = Deno.env.get("SUPABASE_URL");
   const serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
   if (!supabaseUrl || !serviceRoleKey) {
+    console.error("[send-sms] Supabase env sozlanmagan");
     return json({ error: { message: "SERVER_MISCONFIGURED" } }, 500);
   }
 
@@ -62,7 +73,7 @@ Deno.serve(async (req) => {
     auth: { persistSession: false, autoRefreshToken: false },
   });
 
-  // telegram_contacts jadvalidan chat_id ni topish
+  // telegram_contacts jadvalidan chat_id ni aniq qidirish
   const { data: contact, error: dbError } = await db
     .from("telegram_contacts")
     .select("chat_id")
@@ -95,11 +106,11 @@ Deno.serve(async (req) => {
 
     const resJson = await res.json().catch(() => null);
     if (!resJson || !resJson.ok) {
-      console.error("[send-sms] Telegram API javobida ok:false", resJson);
+      console.error("[send-sms] Telegram API javobida ok:false");
       return json({ error: { message: "TELEGRAM_SEND_FAILED" } }, 500);
     }
   } catch (err) {
-    console.error("[send-sms] Telegram ga yuborishda tarmoq xatosi:", err);
+    console.error("[send-sms] Telegram ga yuborishda tarmoq xatosi");
     return json({ error: { message: "TELEGRAM_SEND_FAILED" } }, 500);
   }
 
