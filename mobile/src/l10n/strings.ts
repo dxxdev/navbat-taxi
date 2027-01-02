@@ -35,6 +35,7 @@ export const strings = {
     passwordMismatch: "Parollar bir xil emas",
     login: "Kirish",
     register: "Ro'yxatdan o'tish",
+    sendOtp: "Telegram orqali OTP yuborish",
     haveAccount: "Akkauntingiz bormi? Kirish",
     noAccount: "Akkauntingiz yo'qmi? Ro'yxatdan o'tish",
     confirmationsOn:

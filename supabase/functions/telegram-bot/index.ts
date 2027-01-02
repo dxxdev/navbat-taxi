@@ -50,7 +50,7 @@ Deno.serve(async (req) => {
   }
 
   const givenSecret = req.headers.get("X-Telegram-Bot-Api-Secret-Token") ?? "";
-  if (!safeEqual(givenSecret, expectedSecret)) {
+  if (!safeEqual(givenSecret.trim(), expectedSecret.trim())) {
     return json({ error: "UNAUTHORIZED" }, 401);
   }
 

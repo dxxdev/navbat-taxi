@@ -237,7 +237,7 @@ export default function RegisterScreen() {
             loading={loading}
             style={{ marginTop: spacing.md }}
           >
-            {strings.auth.register}
+            {strings.auth.sendOtp}
           </Button>
 
           <Button

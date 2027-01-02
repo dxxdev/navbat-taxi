@@ -23,6 +23,8 @@ Deno.serve(async (req) => {
     return json({ error: { message: "SERVER_MISCONFIGURED" } }, 500);
   }
 
+  console.log("[send-sms] Hook request received");
+
   // Standardwebhooks imzosini tekshirish
   const headers = Object.fromEntries(req.headers.entries());
   const rawBody = await req.text();
@@ -30,6 +32,7 @@ Deno.serve(async (req) => {
   try {
     const wh = new Webhook(secret);
     wh.verify(rawBody, headers);
+    console.log("[send-sms] Webhook signature verified");
   } catch (err) {
     console.error("[send-sms] Imzoni tekshirishda xato");
     return json({ error: { message: "UNAUTHORIZED" } }, 401);
@@ -62,6 +65,8 @@ Deno.serve(async (req) => {
     return json({ error: { message: "INVALID_PHONE" } }, 400);
   }
 
+  console.log("[send-sms] Phone validation passed");
+
   const supabaseUrl = Deno.env.get("SUPABASE_URL");
   const serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
   if (!supabaseUrl || !serviceRoleKey) {
@@ -85,6 +90,8 @@ Deno.serve(async (req) => {
     return json({ error: { message: "TELEGRAM_NOT_LINKED" } }, 400);
   }
 
+  console.log("[send-sms] Telegram contact found");
+
   const chatId = contact.chat_id;
   const text = `🔑 NavbatTaxi tasdiqlash kodingiz: *${otp}*\n\nBu kodni hech kimga bermang.`;
 
@@ -99,17 +106,19 @@ Deno.serve(async (req) => {
       }),
     });
 
-    if (!res.ok) {
-      console.error("[send-sms] Telegram API HTTP xatosi:", res.status);
-      return json({ error: { message: "TELEGRAM_SEND_FAILED" } }, 500);
-    }
-
     const resJson = await res.json().catch(() => null);
-    if (!resJson || !resJson.ok) {
-      console.error("[send-sms] Telegram API javobida ok:false");
+
+    console.log("[send-sms] Telegram HTTP status:", res.status);
+    console.log("[send-sms] Telegram API ok:", resJson?.ok);
+    console.log(
+      "[send-sms] Telegram API description:",
+      resJson?.description ?? "No description",
+    );
+
+    if (!res.ok || !resJson?.ok) {
       return json({ error: { message: "TELEGRAM_SEND_FAILED" } }, 500);
     }
-  } catch (err) {
+  } catch {
     console.error("[send-sms] Telegram ga yuborishda tarmoq xatosi");
     return json({ error: { message: "TELEGRAM_SEND_FAILED" } }, 500);
   }

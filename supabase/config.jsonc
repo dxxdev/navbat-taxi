@@ -318,7 +318,7 @@
       // SMS tasdiqlash yoqilgan
       "enable_confirmations": true,
       "template": "Your code is {{ .Code }}",
-      "max_frequency": "60s",
+      "max_frequency": "120s",
       "otp_length": 6,
       "otp_expiry": 120,
     },
